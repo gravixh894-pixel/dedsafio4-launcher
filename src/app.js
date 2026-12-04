@@ -41,6 +41,7 @@ function fmtSize(b) { return b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `$
 function showPage(id) {
   $$('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.page === id));
   $$('.page').forEach((p) => p.classList.toggle('active', p.id === `page-${id}`));
+  document.body.classList.toggle('page-other', id !== 'play');
   if (id === 'mods') renderMods();
 }
 $$('.nav-item').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.page)));
@@ -177,6 +178,7 @@ $('#play-btn').addEventListener('click', async () => {
   try {
     await api.launch();
     $('#play-sub').textContent = 'En juego';
+    syncVideo();
   } catch (err) {
     state.busy = false;
     $('#play-btn').disabled = false;
@@ -191,6 +193,7 @@ api.onClosed((code) => {
   state.busy = false;
   $('#play-btn').disabled = false;
   $('#play-sub').textContent = 'Dedsafio 4';
+  syncVideo();
   setStatus(code === 0 ? 'Partida terminada. ¿Otra ronda?' : `Minecraft se cerró con código ${code}. Mira el registro en Ajustes.`, null);
 });
 const logLines = [];
@@ -216,47 +219,15 @@ function startNews(items) {
   if (items.length > 1) setInterval(show, 7000);
 }
 
-// ---------- Brasas ----------
-function startEmbers() {
-  const c = $('#embers');
-  const ctx = c.getContext('2d');
-  let w, h, parts = [];
-  const resize = () => { w = c.width = c.clientWidth; h = c.height = c.clientHeight; };
-  window.addEventListener('resize', resize);
-  resize();
-  const spawn = () => ({
-    x: Math.random() * w, y: h + 10,
-    s: Math.random() < 0.8 ? 3 : 5,
-    vy: 0.4 + Math.random() * 1.1, vx: (Math.random() - 0.5) * 0.4,
-    life: 0, max: 220 + Math.random() * 260,
-    hue: Math.random() < 0.5 ? '#ffc845' : '#f0611c',
-  });
-  for (let k = 0; k < 40; k++) { const p = spawn(); p.y = Math.random() * h; parts.push(p); }
-  (function tick() {
-    ctx.clearRect(0, 0, w, h);
-    if (parts.length < 70 && Math.random() < 0.5) parts.push(spawn());
-    parts = parts.filter((p) => p.life < p.max && p.y > -10);
-    for (const p of parts) {
-      p.life++; p.y -= p.vy; p.x += p.vx + Math.sin((p.life + p.x) / 30) * 0.25;
-      ctx.globalAlpha = Math.max(0, 1 - p.life / p.max);
-      ctx.fillStyle = p.hue;
-      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
-    }
-    ctx.globalAlpha = 1;
-    requestAnimationFrame(tick);
-  })();
+// ---------- Video de fondo ----------
+// Se pausa mientras se juega o si la ventana está oculta, para no gastar GPU.
+const video = document.getElementById('bg-video');
+function syncVideo() {
+  if (!video) return;
+  if (document.hidden || state.busy) video.pause();
+  else video.play().catch(() => {});
 }
-
-// Fondo propio opcional: si existe assets/background.png se pone encima del paisaje.
-function tryCustomBackground() {
-  const img = new Image();
-  img.onload = () => {
-    const bg = $('#custom-bg');
-    bg.style.backgroundImage = `url('${img.src}')`;
-    bg.classList.add('on');
-  };
-  img.src = '../assets/background.png';
-}
+document.addEventListener('visibilitychange', syncVideo);
 
 // ---------- Inicio ----------
 (async function init() {
@@ -272,7 +243,5 @@ function tryCustomBackground() {
   renderAccount();
   renderSettings(info);
   startNews(info.config.news);
-  startEmbers();
-  tryCustomBackground();
   setStatus('Listo para el desafío', null);
 })();

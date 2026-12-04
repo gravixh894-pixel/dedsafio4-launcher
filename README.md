@@ -17,7 +17,6 @@ Launcher del evento **Dedsafio 4** de **LJJ Studios**. Instala y abre Minecraft 
 ## Requisitos para desarrollar
 
 - [Node.js](https://nodejs.org) 20 o superior
-- Python 3 (solo si quieres regenerar el arte)
 
 ```bash
 npm install
@@ -51,9 +50,13 @@ Cuando cambies la lista, sube la nueva versión del JSON y los jugadores la reci
 
 ## Cambiar el aspecto
 
-- **Fondo propio:** pon una imagen en `assets/background.png` y aparece sobre el paisaje. Si no existe, se usa el paisaje de lava.
+- **Video de fondo:** `assets/background.mp4`. Conviene que sea H.264 a 1080p, porque HEVC no se reproduce en todos los Windows. Para convertir uno nuevo:
+  ```bash
+  ffmpeg -i video.mp4 -an -vf "scale=1920:-2,fps=30" -c:v libx264 -crf 23 -preset veryfast -movflags +faststart assets/background.mp4
+  ```
+  `assets/background-poster.jpg` es el cuadro que se ve mientras carga el video.
+- **Logo:** `assets/logo.png` con fondo transparente. El ícono de la app es `build/icon.png` (1024×1024).
 - **Colores:** las variables están al principio de `src/styles.css`.
-- **Emblema y paisaje:** se generan con `npm run art` (edita las paletas en `tools/make_art.py`). Después de cambiar el emblema, vuelve a exportar `build/icon.png` a 1024×1024.
 - **Captura de prueba:** `LAUNCHER_SNAPSHOT=captura.png npm start` abre el launcher, guarda una imagen y se cierra. Agrega `LAUNCHER_PAGE=mods` o `settings` para otra pestaña.
 
 ## Generar el instalador
@@ -75,9 +78,8 @@ lib/fabric.js        perfil de Fabric Loader
 lib/modpack.js       sincronización y lista de mods
 lib/auth.js          Microsoft y no premium
 src/                 interfaz (HTML, CSS, JS, fuentes pixel)
-assets/              emblema, paisaje, fondo opcional
+assets/              logo, video de fondo y su póster
 config/launcher.json configuración del evento
-tools/make_art.py    generador del arte pixel
 ```
 
 ## Créditos

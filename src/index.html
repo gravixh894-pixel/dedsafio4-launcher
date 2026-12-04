@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://mc-heads.net; style-src 'self' 'unsafe-inline'; font-src 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://mc-heads.net; media-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'" />
   <title>Dedsafio 4 Launcher</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -20,11 +20,8 @@
   <div class="app">
     <aside class="sidebar">
       <div class="brand">
-        <img class="brand-emblem" src="../assets/emblem.svg" alt="" />
-        <div class="brand-text">
-          <div class="brand-name">DEDSAFIO</div>
-          <div class="brand-studio">LJJ STUDIOS</div>
-        </div>
+        <img class="brand-logo" src="../assets/logo.png" alt="Dedsafio 4" />
+        <div class="brand-studio">LJJ STUDIOS</div>
       </div>
 
       <div class="nav-label">EL DESAFIO</div>
@@ -53,13 +50,8 @@
     <main class="main">
       <!-- Escena de fondo -->
       <div class="scene">
-        <div class="sky"></div>
-        <div class="sun"></div>
-        <img class="landscape" src="../assets/landscape.svg" alt="" />
-        <div class="custom-bg" id="custom-bg"></div>
-        <div class="lava-glow"></div>
-        <canvas id="embers"></canvas>
-        <div class="vignette"></div>
+        <video id="bg-video" class="bg-video" src="../assets/background.mp4" poster="../assets/background-poster.jpg" autoplay muted loop playsinline></video>
+        <div class="shade"></div>
       </div>
 
       <!-- ===== Página: Jugar ===== -->
@@ -72,8 +64,8 @@
         <div class="hero">
           <div class="hero-text">
             <div class="kicker">LJJ STUDIOS PRESENTA</div>
-            <h1 class="title"><span class="title-main">DEDSAFIO</span></h1>
-            <div class="subtitle">SOBREVIVE. COMPITE. NO MUERAS.</div>
+            <h1 class="welcome">Bienvenido al evento</h1>
+            <div class="subtitle">Sobrevive, compite y no mueras.</div>
             <div class="tags">
               <span class="tag">MINECRAFT 1.21.1</span>
               <span class="tag">FABRIC</span>
@@ -83,10 +75,6 @@
               <button class="block-btn" data-open="mods">Carpeta de mods</button>
               <button class="block-btn" data-open="screenshots">Capturas</button>
             </div>
-          </div>
-          <div class="hero-emblem">
-            <div class="emblem-glow"></div>
-            <img src="../assets/emblem.svg" alt="Emblema Dedsafio 4" />
           </div>
         </div>
 
@@ -98,7 +86,7 @@
             <div class="field">
               <label>INSTALACION</label>
               <div class="install">
-                <img src="../assets/emblem.svg" alt="" />
+                <img src="../assets/logo.png" alt="" />
                 <div>
                   <div class="install-name">Dedsafio 4</div>
                   <div class="install-meta" id="install-meta">1.21.1 · Fabric</div>

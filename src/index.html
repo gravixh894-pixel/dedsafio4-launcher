@@ -27,7 +27,7 @@
       <div class="nav-label">EL DESAFIO</div>
       <nav class="nav">
         <button class="nav-item active" data-page="play"><span class="nav-icon">▶</span>Jugar</button>
-        <button class="nav-item" data-page="mods"><span class="nav-icon">◆</span>Mods</button>
+        <button class="nav-item" data-page="skins"><span class="nav-icon">◆</span>Skins</button>
         <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span>Ajustes</button>
       </nav>
 
@@ -64,17 +64,8 @@
         <div class="hero">
           <div class="hero-text">
             <div class="kicker">LJJ STUDIOS PRESENTA</div>
-            <h1 class="welcome">Bienvenido al evento</h1>
-            <div class="subtitle">Sobrevive, compite y no mueras.</div>
-            <div class="tags">
-              <span class="tag">MINECRAFT 1.21.1</span>
-              <span class="tag">FABRIC</span>
-              <span class="tag tag-hot">TEMPORADA 4</span>
-            </div>
-            <div class="quick">
-              <button class="block-btn" data-open="mods">Carpeta de mods</button>
-              <button class="block-btn" data-open="screenshots">Capturas</button>
-            </div>
+            <h1 class="welcome">DEDSAFIO 4</h1>
+            <div class="subtitle">Sobrevive a lo que venga.</div>
           </div>
         </div>
 
@@ -115,16 +106,49 @@
         </div>
       </section>
 
-      <!-- ===== Página: Mods ===== -->
-      <section class="page" id="page-mods">
+      <!-- ===== Página: Skins ===== -->
+      <section class="page" id="page-skins">
         <div class="page-head">
           <div>
-            <h2>MODS</h2>
-            <p>Los mods del evento se instalan solos. Puedes desactivar los tuyos sin borrarlos.</p>
+            <h2>SKINS</h2>
+            <p id="skin-mode-text">Sube tu skin y se pondrá dentro del juego.</p>
           </div>
-          <button class="block-btn" data-open="mods">Abrir carpeta</button>
         </div>
-        <div class="mod-list" id="mod-list"></div>
+
+        <div class="skins-layout">
+          <div class="card viewer-card">
+            <canvas id="skin-viewer"></canvas>
+            <div class="viewer-name" id="viewer-name">Skin por defecto</div>
+            <div class="segmented" id="model-toggle">
+              <button data-model="classic" class="on">Brazos normales</button>
+              <button data-model="slim">Brazos delgados</button>
+            </div>
+            <button class="apply-btn" id="apply-skin" disabled>Ponerme esta skin</button>
+          </div>
+
+          <div class="skins-side">
+            <div class="card">
+              <h3>Subir skin</h3>
+              <button class="dropzone" id="dropzone">
+                <span class="drop-big">Arrastra aquí tu skin</span>
+                <span class="muted">o haz clic para buscarla en tu equipo (PNG de 64×64)</span>
+              </button>
+              <div class="inline-form">
+                <input id="skin-url" placeholder="Pega un enlace a la imagen (https://…)" spellcheck="false" />
+                <button class="block-btn" id="skin-url-btn">Traer</button>
+              </div>
+              <div class="inline-form">
+                <input id="skin-player" maxlength="16" placeholder="Nombre de un jugador premium" spellcheck="false" />
+                <button class="block-btn" id="skin-player-btn">Copiar</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Tus skins</h3>
+              <div class="skin-grid" id="skin-grid"></div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- ===== Página: Ajustes ===== -->
@@ -170,7 +194,6 @@
             <h3>Carpetas</h3>
             <div class="quick">
               <button class="block-btn" data-open="game">Juego</button>
-              <button class="block-btn" data-open="mods">Mods</button>
               <button class="block-btn" data-open="screenshots">Capturas</button>
               <button class="block-btn" data-open="logs">Registros</button>
             </div>
@@ -191,6 +214,7 @@
   </div>
 
   <div class="toast" id="toast"></div>
+  <script src="vendor/skinview3d.bundle.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

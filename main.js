@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -7,13 +7,15 @@ const { Client } = require('minecraft-launcher-core');
 const config = require('./config/launcher.json');
 const { ensureJava } = require('./lib/java');
 const { ensureFabric } = require('./lib/fabric');
-const { syncModpack, listMods, toggleMod } = require('./lib/modpack');
-const { loginMicrosoft, getAuthorization } = require('./lib/auth');
+const { syncModpack } = require('./lib/modpack');
+const { loginMicrosoft, getAuthorization, getMinecraftToken } = require('./lib/auth');
+const skins = require('./lib/skins');
 
 const isMac = process.platform === 'darwin';
 const GAME_DIR = path.join(app.getPath('appData'), config.gameFolderName);
 const MODS_DIR = path.join(GAME_DIR, 'mods');
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
+const library = new skins.SkinLibrary(path.join(app.getPath('userData'), 'skins'));
 
 let win = null;
 let running = false;
@@ -29,6 +31,7 @@ const defaults = {
   height: 720,
   fullscreen: false,
   jvmArgs: '',
+  skinId: null,
 };
 
 function loadSettings() {
@@ -124,11 +127,54 @@ ipcMain.handle('auth:microsoft', async () => {
 
 ipcMain.handle('auth:logout', () => publicSettings(saveSettings({ account: { type: 'offline', name: '' } })));
 
-ipcMain.handle('mods:list', () => listMods(MODS_DIR));
-ipcMain.handle('mods:toggle', (_e, file) => {
-  if (path.basename(file) !== file) throw new Error('Nombre de archivo inválido');
-  toggleMod(MODS_DIR, file);
-  return listMods(MODS_DIR);
+// ---------- Skins ----------
+ipcMain.handle('skins:list', () => ({ skins: library.list(), current: loadSettings().skinId }));
+
+ipcMain.handle('skins:import', async (_e, req) => {
+  let buf, name, model = 'classic';
+  if (req.source === 'file') {
+    const pick = await dialog.showOpenDialog(win, {
+      title: 'Elige tu skin',
+      filters: [{ name: 'Skin de Minecraft', extensions: ['png'] }],
+      properties: ['openFile'],
+    });
+    if (pick.canceled || !pick.filePaths[0]) return null;
+    buf = fs.readFileSync(pick.filePaths[0]);
+    name = path.basename(pick.filePaths[0], path.extname(pick.filePaths[0]));
+  } else if (req.source === 'bytes') {
+    buf = Buffer.from(req.data);
+    name = String(req.name || 'Skin').replace(/\.png$/i, '');
+  } else if (req.source === 'url') {
+    ({ buf, name } = await skins.fromUrl(String(req.value || '')));
+  } else if (req.source === 'player') {
+    ({ buf, name, model } = await skins.fromPlayer(req.value));
+  } else {
+    throw new Error('Origen desconocido');
+  }
+  return library.add(buf, name, req.model || model);
+});
+
+ipcMain.handle('skins:delete', (_e, id) => {
+  library.remove(id);
+  const s = loadSettings();
+  if (s.skinId === id) saveSettings({ skinId: null });
+  return true;
+});
+
+ipcMain.handle('skins:apply', async (_e, { id, model }) => {
+  const entry = library.get(id);
+  if (!entry) throw new Error('Esa skin ya no está en la biblioteca.');
+  library.setModel(id, model);
+  const settings = saveSettings({ skinId: id });
+  const file = library.file(id);
+  if (settings.account.type === 'microsoft') {
+    const { token, refreshed } = await getMinecraftToken(settings.account);
+    saveSettings({ account: refreshed });
+    await skins.uploadPremium(token, file, model);
+    return { mode: 'premium' };
+  }
+  skins.applyOffline(GAME_DIR, settings.account.name, file);
+  return { mode: 'offline' };
 });
 
 ipcMain.handle('open:folder', (_e, which) => {
@@ -159,6 +205,16 @@ ipcMain.handle('game:launch', async () => {
     const javaPath = await ensureJava(path.join(GAME_DIR, 'runtime'), report);
     const custom = await ensureFabric(GAME_DIR, config.minecraftVersion, config.fabricLoader, report);
     await syncModpack(config.modpackManifestUrl, MODS_DIR, report);
+
+    // Skin sin premium: se copia con el nombre actual y se asegura el mod.
+    if (settings.account.type !== 'microsoft' && settings.skinId && library.get(settings.skinId)) {
+      try {
+        await skins.ensureSkinMod(MODS_DIR, config.minecraftVersion, report);
+        skins.applyOffline(GAME_DIR, settings.account.name, library.file(settings.skinId));
+      } catch (err) {
+        send('log', `[Skins] ${err.message}`);
+      }
+    }
 
     const launcher = new Client();
     const opts = {

@@ -42,7 +42,7 @@ function showPage(id) {
   $$('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.page === id));
   $$('.page').forEach((p) => p.classList.toggle('active', p.id === `page-${id}`));
   document.body.classList.toggle('page-other', id !== 'play');
-  if (id === 'mods') renderMods();
+  if (id === 'skins') openSkins();
 }
 $$('.nav-item').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.page)));
 $$('[data-open]').forEach((b) => b.addEventListener('click', () => api.openFolder(b.dataset.open)));
@@ -58,8 +58,7 @@ function renderAccount() {
   $('#btn-ms').textContent = ms ? 'Cambiar a sin premium' : 'Entrar con Microsoft';
   $('#side-name').textContent = acc.name || 'Sin nombre';
   $('#side-type').textContent = ms ? 'PREMIUM' : 'NO PREMIUM';
-  $('#side-head').src = headUrl(acc.name);
-  $('#player-head').src = headUrl(acc.name);
+  refreshHeads();
   $('#account-desc').textContent = ms
     ? `Sesión de Microsoft activa como ${acc.name}.`
     : 'Estás usando un nombre sin premium. Sirve para servidores no premium.';
@@ -84,7 +83,7 @@ $('#player-name').addEventListener('input', () => {
     const name = $('#player-name').value.trim();
     state.settings = await api.saveSettings({ account: { type: 'offline', name } });
     $('#side-name').textContent = name || 'Sin nombre';
-    $('#side-head').src = $('#player-head').src = headUrl(name);
+    refreshHeads();
   }, 400);
 });
 
@@ -92,12 +91,14 @@ $('#btn-ms').addEventListener('click', async () => {
   if (state.settings.account.type === 'microsoft') {
     state.settings = await api.logout();
     renderAccount();
+    updateSkinModeText();
     return;
   }
   try {
     setStatus('Esperando inicio de sesión de Microsoft…', null);
     state.settings = await api.loginMicrosoft();
     renderAccount();
+    updateSkinModeText();
     toast(`Bienvenido, ${state.settings.account.name}`);
   } catch (err) {
     toast(`No se pudo iniciar sesión: ${cleanError(err)}`, 'error');
@@ -141,32 +142,196 @@ $('#autojoin').addEventListener('change', (e) => save({ autoJoin: e.target.check
 $('#close-on-launch').addEventListener('change', (e) => save({ closeOnLaunch: e.target.checked }));
 $('#jvm-args').addEventListener('change', (e) => save({ jvmArgs: e.target.value.trim() }));
 
-// ---------- Mods ----------
-async function renderMods() {
-  const list = $('#mod-list');
-  const mods = await api.listMods();
-  if (!mods.length) {
-    list.innerHTML = '<div class="empty">Todavía no hay mods. Se descargan al darle a Jugar, o puedes copiar los tuyos en la carpeta.</div>';
-    return;
-  }
-  list.innerHTML = '';
-  for (const m of mods) {
-    const row = document.createElement('div');
-    row.className = `mod ${m.enabled ? '' : 'off'}`;
-    const name = m.file.replace(/\.jar(\.disabled)?$/, '');
-    row.innerHTML = `
-      <span class="badge ${m.event ? '' : 'own'}">${m.event ? 'EVENTO' : 'TUYO'}</span>
-      <span class="mod-name"></span>
-      <span class="mod-size">${fmtSize(m.size)}</span>
-      <button class="switch ${m.enabled ? 'on' : ''}" ${m.event ? 'disabled title="Los mods del evento son obligatorios"' : ''}></button>`;
-    row.querySelector('.mod-name').textContent = name;
-    row.querySelector('.switch').addEventListener('click', async () => {
-      await api.toggleMod(m.file);
-      renderMods();
-    });
-    list.appendChild(row);
+// ---------- Skins ----------
+const DEFAULT_SKIN = '../assets/default-skin.png';
+const skinState = { list: [], current: null, selected: null, model: 'classic', viewer: null };
+
+function loadImage(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+// Recorta la cara (y la capa del sombrero) de una skin.
+async function headFromSkin(src) {
+  const img = await loadImage(src);
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, 8, 8, 8, 8, 0, 0, 64, 64);
+  ctx.drawImage(img, 40, 8, 8, 8, 0, 0, 64, 64);
+  return c.toDataURL();
+}
+async function refreshHeads() {
+  const acc = state.settings.account || {};
+  let src = headUrl(acc.name);
+  const worn = skinState.list.find((x) => x.id === state.settings.skinId);
+  if (acc.type !== 'microsoft' && worn) src = await headFromSkin(worn.data);
+  $('#side-head').src = src;
+  $('#player-head').src = src;
+}
+
+function ensureViewer() {
+  if (skinState.viewer || skinState.viewerFailed || !window.skinview3d) return;
+  try {
+  const v = new skinview3d.SkinViewer({ canvas: $('#skin-viewer'), width: 280, height: 340, preserveDrawingBuffer: true });
+  v.fov = 55;
+  v.zoom = 0.82;
+  v.animation = new skinview3d.WalkingAnimation();
+  v.animation.speed = 0.6;
+  v.autoRotate = true;
+  v.autoRotateSpeed = 0.6;
+  v.controls.enableZoom = false;
+  skinState.viewer = v;
+  } catch (err) {
+    // Sin WebGL: se muestra la skin plana en vez del modelo 3D.
+    skinState.viewerFailed = true;
+    console.error('Visor 3D no disponible', err);
   }
 }
+async function drawFlat(src) {
+  const c = $('#skin-viewer');
+  const img = await loadImage(src);
+  const ctx = c.getContext('2d');
+  if (!ctx) return;
+  c.width = 280; c.height = 340;
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, 280, 340);
+  const k = 10, x0 = 140 - 4 * k, y0 = 10;
+  ctx.drawImage(img, 8, 8, 8, 8, x0, y0, 8 * k, 8 * k);          // cabeza
+  ctx.drawImage(img, 20, 20, 8, 12, x0, y0 + 8 * k, 8 * k, 12 * k); // torso
+  ctx.drawImage(img, 44, 20, 4, 12, x0 - 4 * k, y0 + 8 * k, 4 * k, 12 * k); // brazo
+  ctx.drawImage(img, 44, 20, 4, 12, x0 + 8 * k, y0 + 8 * k, 4 * k, 12 * k);
+  ctx.drawImage(img, 4, 20, 4, 12, x0, y0 + 20 * k, 4 * k, 12 * k);  // piernas
+  ctx.drawImage(img, 4, 20, 4, 12, x0 + 4 * k, y0 + 20 * k, 4 * k, 12 * k);
+}
+function showInViewer(src, model, name) {
+  $('#viewer-name').textContent = name;
+  ensureViewer();
+  if (skinState.viewer) skinState.viewer.loadSkin(src, { model: model === 'slim' ? 'slim' : 'default' });
+  else drawFlat(src);
+}
+function setModel(model) {
+  skinState.model = model;
+  $$('#model-toggle button').forEach((b) => b.classList.toggle('on', b.dataset.model === model));
+  const sel = skinState.list.find((x) => x.id === skinState.selected);
+  showInViewer(sel ? sel.data : DEFAULT_SKIN, model, sel ? sel.name : 'Skin por defecto');
+}
+function selectSkin(id) {
+  skinState.selected = id;
+  const sel = skinState.list.find((x) => x.id === id);
+  $('#apply-skin').disabled = !sel;
+  $$('.skin-tile').forEach((t) => t.classList.toggle('sel', t.dataset.id === id));
+  if (sel) { skinState.model = sel.model; setModel(sel.model); }
+  else setModel('classic');
+}
+async function renderSkinGrid() {
+  const grid = $('#skin-grid');
+  grid.innerHTML = '';
+  if (!skinState.list.length) {
+    grid.innerHTML = '<div class="grid-empty">Aquí aparecerán las skins que subas.</div>';
+    return;
+  }
+  for (const sk of skinState.list) {
+    const tile = document.createElement('button');
+    tile.className = 'skin-tile';
+    tile.dataset.id = sk.id;
+    if (sk.id === state.settings.skinId) tile.classList.add('worn');
+    if (sk.id === skinState.selected) tile.classList.add('sel');
+    tile.innerHTML = '<img alt="" /><span></span><span class="skin-del" title="Quitar de la lista">✕</span>';
+    tile.querySelector('span').textContent = sk.name;
+    headFromSkin(sk.data).then((src) => (tile.querySelector('img').src = src));
+    tile.addEventListener('click', async (e) => {
+      if (e.target.classList.contains('skin-del')) {
+        await api.deleteSkin(sk.id);
+        if (skinState.selected === sk.id) skinState.selected = null;
+        await loadSkins();
+        return;
+      }
+      selectSkin(sk.id);
+    });
+    grid.appendChild(tile);
+  }
+}
+async function loadSkins() {
+  const { skins, current } = await api.listSkins();
+  skinState.list = skins;
+  state.settings.skinId = current;
+  await renderSkinGrid();
+  selectSkin(skinState.selected || current || (skins[0] && skins[0].id) || null);
+  refreshHeads();
+}
+function updateSkinModeText() {
+  const ms = (state.settings.account || {}).type === 'microsoft';
+  $('#skin-mode-text').textContent = ms
+    ? 'Con tu cuenta de Microsoft la skin se sube a tu perfil y la ven todos, en cualquier servidor.'
+    : 'Sin premium la skin se pone con tu nombre de jugador. El launcher instala el soporte de skins al darle a Jugar.';
+}
+function openSkins() {
+  updateSkinModeText();
+  loadSkins();
+}
+
+async function importSkin(req, button) {
+  if (button) button.disabled = true;
+  try {
+    const id = await api.importSkin({ ...req, model: req.model });
+    if (!id) return;
+    skinState.selected = id;
+    await loadSkins();
+    toast('Skin agregada. Revísala y dale a "Ponerme esta skin".');
+  } catch (err) {
+    toast(cleanError(err), 'error');
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+$('#dropzone').addEventListener('click', () => importSkin({ source: 'file' }));
+['dragenter', 'dragover'].forEach((ev) => $('#dropzone').addEventListener(ev, (e) => { e.preventDefault(); $('#dropzone').classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => $('#dropzone').addEventListener(ev, () => $('#dropzone').classList.remove('over')));
+$('#dropzone').addEventListener('drop', async (e) => {
+  e.preventDefault();
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  if (!/\.png$/i.test(file.name)) { toast('La skin debe ser un archivo PNG.', 'error'); return; }
+  importSkin({ source: 'bytes', name: file.name, data: new Uint8Array(await file.arrayBuffer()) });
+});
+// Evita que soltar un archivo fuera de la zona abra la imagen en la ventana.
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => e.preventDefault());
+
+$('#skin-url-btn').addEventListener('click', () => {
+  const v = $('#skin-url').value.trim();
+  if (!v) return;
+  importSkin({ source: 'url', value: v }, $('#skin-url-btn')).then(() => ($('#skin-url').value = ''));
+});
+$('#skin-player-btn').addEventListener('click', () => {
+  const v = $('#skin-player').value.trim();
+  if (!v) return;
+  importSkin({ source: 'player', value: v }, $('#skin-player-btn')).then(() => ($('#skin-player').value = ''));
+});
+$('#skin-url').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#skin-url-btn').click(); });
+$('#skin-player').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#skin-player-btn').click(); });
+$$('#model-toggle button').forEach((b) => b.addEventListener('click', () => setModel(b.dataset.model)));
+
+$('#apply-skin').addEventListener('click', async () => {
+  const id = skinState.selected;
+  if (!id) return;
+  const btn = $('#apply-skin');
+  btn.disabled = true;
+  btn.textContent = 'Aplicando…';
+  try {
+    const res = await api.applySkin(id, skinState.model);
+    toast(res.mode === 'premium'
+      ? 'Listo, tu skin ya está en tu cuenta de Microsoft.'
+      : 'Listo. La verás puesta la próxima vez que entres al juego.');
+    await loadSkins();
+  } catch (err) {
+    toast(cleanError(err), 'error');
+  } finally {
+    btn.textContent = 'Ponerme esta skin';
+    btn.disabled = !skinState.selected;
+  }
+});
 
 // ---------- Jugar ----------
 $('#play-btn').addEventListener('click', async () => {
@@ -242,6 +407,7 @@ document.addEventListener('visibilitychange', syncVideo);
   $('#mini-version').textContent = ver;
   renderAccount();
   renderSettings(info);
+  api.listSkins().then(({ skins }) => { skinState.list = skins; refreshHeads(); });
   startNews(info.config.news);
   setStatus('Listo para el desafío', null);
 })();

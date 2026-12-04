@@ -62,7 +62,7 @@ function createWindow() {
     icon: path.join(__dirname, 'build', 'icon.png'),
     frame: isMac,
     titleBarStyle: isMac ? 'hiddenInset' : undefined,
-    trafficLightPosition: { x: 16, y: 16 },
+    trafficLightPosition: { x: 18, y: 21 },
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

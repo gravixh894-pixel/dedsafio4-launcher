@@ -7,46 +7,33 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Barra de título propia (Windows/Linux). En macOS se usan los botones nativos. -->
-  <header class="titlebar">
-    <div class="titlebar-name"><span class="dot"></span>DEDSAFIO 4 LAUNCHER</div>
-    <div class="win-buttons">
-      <button data-win="minimize" aria-label="Minimizar">—</button>
-      <button data-win="maximize" aria-label="Maximizar">▢</button>
-      <button data-win="close" class="close" aria-label="Cerrar">✕</button>
+  <!-- Barra superior: logo, pestañas, cuenta y botones de ventana (en macOS se usan los nativos) -->
+  <header class="topnav">
+    <div class="topnav-left">
+      <img class="nav-logo" src="../assets/logo.png" alt="Dedsafio 4" />
+      <nav class="tabs" aria-label="Secciones">
+        <button class="nav-item active" data-page="play">JUGAR</button>
+        <button class="nav-item" data-page="skins">SKINS</button>
+        <button class="nav-item" data-page="settings">AJUSTES</button>
+      </nav>
+    </div>
+    <div class="topnav-right">
+      <button class="account-chip" data-page-link="skins" title="Cambiar skin">
+        <img id="side-head" class="head" alt="" />
+        <span class="account-text">
+          <span id="side-name" class="side-name">Sin nombre</span>
+          <span id="side-type" class="side-type">No premium</span>
+        </span>
+      </button>
+      <div class="win-buttons">
+        <button data-win="minimize" aria-label="Minimizar">—</button>
+        <button data-win="maximize" aria-label="Maximizar">▢</button>
+        <button data-win="close" class="close" aria-label="Cerrar">✕</button>
+      </div>
     </div>
   </header>
 
   <div class="app">
-    <aside class="sidebar">
-      <div class="brand">
-        <img class="brand-logo" src="../assets/logo.png" alt="Dedsafio 4" />
-        <div class="brand-studio">LJJ STUDIOS</div>
-      </div>
-
-      <div class="nav-label">EL DESAFIO</div>
-      <nav class="nav">
-        <button class="nav-item active" data-page="play"><span class="nav-icon">▶</span>Jugar</button>
-        <button class="nav-item" data-page="skins"><span class="nav-icon">◆</span>Skins</button>
-        <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span>Ajustes</button>
-      </nav>
-
-      <div class="sidebar-bottom">
-        <div class="mini-card">
-          <div class="mini-title">TEMPORADA 4</div>
-          <div class="mini-line" id="mini-version">1.21.1 · Fabric</div>
-        </div>
-        <div class="account-line">
-          <img id="side-head" class="head" alt="" />
-          <div>
-            <div id="side-name" class="side-name">Sin nombre</div>
-            <div id="side-type" class="side-type">No premium</div>
-          </div>
-        </div>
-        <div class="app-version" id="app-version">LJJ / v1.0.0</div>
-      </div>
-    </aside>
-
     <main class="main">
       <!-- Escena de fondo -->
       <div class="scene">
@@ -61,33 +48,27 @@
           <button class="ghost-btn" data-open="game">Mis archivos</button>
         </div>
 
-        <div class="hero">
+        <div class="stage">
           <div class="hero-text">
             <div class="kicker">LJJ STUDIOS PRESENTA</div>
             <h1 class="welcome">DEDSAFIO 4</h1>
             <div class="subtitle">Sobrevive a lo que venga.</div>
           </div>
-        </div>
 
-        <div class="launch-panel">
-          <div class="panel-head">
+          <div class="launch-card">
             <div class="news" id="news"></div>
-          </div>
-          <div class="panel-body">
-            <div class="field">
-              <label>INSTALACION</label>
-              <div class="install">
-                <img src="../assets/logo.png" alt="" />
-                <div>
-                  <div class="install-name">Dedsafio 4</div>
-                  <div class="install-meta" id="install-meta">1.21.1 · Fabric</div>
-                </div>
+
+            <div class="install">
+              <img src="../assets/logo.png" alt="" />
+              <div class="install-info">
+                <div class="install-name">Dedsafio 4</div>
+                <div class="install-meta" id="install-meta">1.21.1 · Fabric</div>
               </div>
-              <div class="pill" id="ram-pill">6 GB de RAM</div>
+              <div class="pill" id="ram-pill">6 GB</div>
             </div>
 
             <div class="field player">
-              <label>JUGADOR</label>
+              <label for="player-name">JUGADOR</label>
               <div class="player-row">
                 <img id="player-head" class="head big" alt="" />
                 <input id="player-name" maxlength="16" placeholder="Tu nombre" spellcheck="false" autocomplete="off" />
@@ -207,7 +188,10 @@
       </section>
 
       <footer class="statusbar">
-        <div class="status-text" id="status-text">Listo para el desafío</div>
+        <div class="status-row">
+          <div class="status-text" id="status-text">Listo para el desafío</div>
+          <div class="status-meta"><span id="mini-version">1.21.1 · Fabric</span> · <span id="app-version">LJJ / v1.0.0</span></div>
+        </div>
         <div class="progress"><div class="progress-fill" id="progress"></div></div>
       </footer>
     </main>

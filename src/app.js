@@ -45,6 +45,7 @@ function showPage(id) {
   if (id === 'skins') openSkins();
 }
 $$('.nav-item').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.page)));
+$$('[data-page-link]').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.pageLink)));
 $$('[data-open]').forEach((b) => b.addEventListener('click', () => api.openFolder(b.dataset.open)));
 $$('[data-win]').forEach((b) => b.addEventListener('click', () => api.windowControl(b.dataset.win)));
 
@@ -129,7 +130,7 @@ function renderSettings(info) {
 }
 function updateRam(v, total) {
   $('#ram-value').textContent = `${v} GB`;
-  $('#ram-pill').textContent = `${v} GB de RAM asignada`;
+  $('#ram-pill').textContent = `${v} GB RAM`;
   $('#ram-help').textContent = `Tu equipo tiene ${total} gigas de RAM. Con 6 a 8 gigas el modpack corre bien; deja al menos 2 libres para el sistema.`;
 }
 const save = (patch) => api.saveSettings(patch).then((s) => (state.settings = s));

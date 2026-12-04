@@ -6,7 +6,7 @@
   "fabricLoader": "latest",
   "gameFolderName": ".dedsafio4",
   "serverAddress": "",
-  "updateRepo": "TU-USUARIO/dedsafio4-launcher",
+  "updateRepo": "gravixh894-pixel/dedsafio4-launcher",
   "defaultRamGb": 6,
   "news": [
     {
@@ -19,3 +19,4 @@
     }
   ]
 }
+s

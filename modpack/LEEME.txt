@@ -1,0 +1,11 @@
+Aquí van los mods del Dedsafio 4.
+
+Todo .jar que pongas en esta carpeta viaja dentro del launcher y es lo único
+que carga Minecraft. Los jugadores no tienen que instalar nada.
+
+- Mods de Modrinth: agrega su nombre corto (el de la URL de Modrinth) a
+  modrinth.json y corre  npm run mods
+- Mods propios (por ejemplo Meteors): copia el .jar aquí.
+
+Para que los jugadores reciban un cambio, publica una versión nueva del
+launcher (ver README, "Publicar una actualización").

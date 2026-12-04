@@ -14,5 +14,8 @@ contextBridge.exposeInMainWorld('launcher', {
   windowControl: (action) => ipcRenderer.send('window:control', action),
   onStatus: (cb) => ipcRenderer.on('status', (_e, p) => cb(p)),
   onLog: (cb) => ipcRenderer.on('log', (_e, m) => cb(m)),
+  startUpdate: () => ipcRenderer.invoke('update:start'),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  onUpdate: (cb) => ipcRenderer.on('update', (_e, u) => cb(u)),
   onClosed: (cb) => ipcRenderer.on('game:closed', (_e, code) => cb(code)),
 });

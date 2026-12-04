@@ -1,0 +1,33 @@
+# Publica una actualización del launcher cada vez que se sube una etiqueta
+# de versión (v1.0.1, v1.1.0, ...). Compila Windows y Mac en los servidores
+# de GitHub y deja los instaladores en Releases, de donde el launcher de cada
+# jugador los descarga al darle a Actualizar.
+name: Publicar actualización
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run release
+        env:
+          # Token para crear el Release. Si el repo de updateRepo es este mismo,
+          # sirve el token automático; si es otro, crea el secreto RELEASE_TOKEN.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          # Sin firma de Apple
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'

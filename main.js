@@ -7,13 +7,15 @@ const { Client } = require('minecraft-launcher-core');
 const config = require('./config/launcher.json');
 const { ensureJava } = require('./lib/java');
 const { ensureFabric } = require('./lib/fabric');
-const { syncModpack } = require('./lib/modpack');
+const { setupUpdater } = require('./lib/updater');
 const { loginMicrosoft, getAuthorization, getMinecraftToken } = require('./lib/auth');
 const skins = require('./lib/skins');
 
 const isMac = process.platform === 'darwin';
 const GAME_DIR = path.join(app.getPath('appData'), config.gameFolderName);
-const MODS_DIR = path.join(GAME_DIR, 'mods');
+// Mods del evento: viajan dentro del launcher y son la única carpeta de mods
+// que ve Minecraft. La carpeta mods normal del jugador no se usa.
+const MODPACK_DIR = app.isPackaged ? path.join(process.resourcesPath, 'modpack') : path.join(__dirname, 'modpack');
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
 const library = new skins.SkinLibrary(path.join(app.getPath('userData'), 'skins'));
 
@@ -178,7 +180,7 @@ ipcMain.handle('skins:apply', async (_e, { id, model }) => {
 });
 
 ipcMain.handle('open:folder', (_e, which) => {
-  const target = { game: GAME_DIR, mods: MODS_DIR, screenshots: path.join(GAME_DIR, 'screenshots'), logs: path.join(GAME_DIR, 'logs') }[which];
+  const target = { game: GAME_DIR, screenshots: path.join(GAME_DIR, 'screenshots'), logs: path.join(GAME_DIR, 'logs') }[which];
   if (!target) return;
   fs.mkdirSync(target, { recursive: true });
   return shell.openPath(target);
@@ -204,12 +206,10 @@ ipcMain.handle('game:launch', async () => {
 
     const javaPath = await ensureJava(path.join(GAME_DIR, 'runtime'), report);
     const custom = await ensureFabric(GAME_DIR, config.minecraftVersion, config.fabricLoader, report);
-    await syncModpack(config.modpackManifestUrl, MODS_DIR, report);
 
-    // Skin sin premium: se copia con el nombre actual y se asegura el mod.
+    // Skin sin premium: se copia con el nombre actual (CustomSkinLoader viene en el modpack).
     if (settings.account.type !== 'microsoft' && settings.skinId && library.get(settings.skinId)) {
       try {
-        await skins.ensureSkinMod(MODS_DIR, config.minecraftVersion, report);
         skins.applyOffline(GAME_DIR, settings.account.name, library.file(settings.skinId));
       } catch (err) {
         send('log', `[Skins] ${err.message}`);
@@ -224,7 +224,10 @@ ipcMain.handle('game:launch', async () => {
       version: { number: config.minecraftVersion, type: 'release', custom },
       memory: { max: `${settings.ramGb}G`, min: '1G' },
       window: settings.fullscreen ? { fullscreen: true } : { width: settings.width, height: settings.height },
-      customArgs: settings.jvmArgs ? settings.jvmArgs.split(/\s+/).filter(Boolean) : [],
+      customArgs: [
+        `-Dfabric.modsFolder=${MODPACK_DIR}`,
+        ...(settings.jvmArgs ? settings.jvmArgs.split(/\s+/).filter(Boolean) : []),
+      ],
       overrides: { maxSockets: 8 },
     };
     if (settings.autoJoin && config.serverAddress) {
@@ -258,12 +261,20 @@ ipcMain.handle('game:launch', async () => {
   }
 });
 
+// ---------- Actualizaciones ----------
+const updater = setupUpdater({ send, repo: config.updateRepo });
+ipcMain.handle('update:start', () => updater.start());
+ipcMain.handle('update:check', () => updater.check());
+
 // ---------- Ciclo de vida ----------
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
-  app.whenReady().then(createWindow);
+  app.whenReady().then(() => {
+    createWindow();
+    win.webContents.once('did-finish-load', () => setTimeout(() => updater.check(), 2500));
+  });
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   app.on('window-all-closed', () => { if (!isMac || !running) app.quit(); });
 }

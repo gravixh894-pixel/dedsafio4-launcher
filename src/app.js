@@ -371,6 +371,43 @@ api.onLog((m) => {
   log.scrollTop = log.scrollHeight;
 });
 
+// ---------- Actualizaciones ----------
+const upd = { info: null, clicked: false };
+function renderUpdate(u) {
+  const btn = $('#update-btn');
+  const label = $('#update-label');
+  if (u.state === 'available') {
+    upd.info = u;
+    btn.hidden = false;
+    btn.disabled = false;
+    label.textContent = u.canSelfInstall ? `ACTUALIZAR A v${u.version}` : `DESCARGAR v${u.version}`;
+    toast(`Hay una versión nueva del launcher (v${u.version}).`);
+  } else if (u.state === 'downloading') {
+    btn.disabled = true;
+    label.textContent = `DESCARGANDO ${Math.floor(u.percent || 0)}%`;
+    setStatus('Descargando actualización…', u.percent || 0);
+  } else if (u.state === 'ready') {
+    label.textContent = 'REINICIANDO…';
+    setStatus('Actualización lista. Reiniciando el launcher…', 100);
+  } else if (u.state === 'error' && upd.clicked) {
+    btn.disabled = false;
+    if (upd.info) label.textContent = `REINTENTAR v${upd.info.version}`;
+    setStatus('No se pudo actualizar', null);
+    toast(`No se pudo actualizar: ${u.message}`, 'error');
+  }
+}
+api.onUpdate(renderUpdate);
+$('#update-btn').addEventListener('click', async () => {
+  upd.clicked = true;
+  if (state.busy) { toast('Cierra Minecraft antes de actualizar.', 'error'); return; }
+  try {
+    const r = await api.startUpdate();
+    if (r && r.state === 'opened') toast('Se abrió la página de descarga. Instala la versión nueva encima de la actual.');
+  } catch (err) {
+    toast(cleanError(err), 'error');
+  }
+});
+
 // ---------- Noticias ----------
 function startNews(items) {
   if (!items || !items.length) return;

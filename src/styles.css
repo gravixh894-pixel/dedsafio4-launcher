@@ -62,6 +62,16 @@ body.mac .topnav { padding-left: 86px; }
 .nav-item.active::after { content: ''; position: absolute; left: 16px; right: 16px; bottom: 0; height: 2px; background: var(--gold); }
 .topnav-right { display: flex; align-items: center; height: 100%; gap: 10px; -webkit-app-region: no-drag; }
 body.mac .topnav-right { padding-right: 16px; }
+.update-btn {
+  display: flex; align-items: center; gap: 8px; padding: 8px 14px;
+  font-family: 'Silk'; font-weight: 700; font-size: 11px; letter-spacing: 1.5px;
+  background: linear-gradient(180deg, #ffe2a6, #f3bd5e 55%, #e0a043); color: #1d1408; border: 1px solid #ffeec7;
+  animation: nudge 2.4s ease-in-out infinite;
+}
+.update-btn[hidden] { display: none; }
+.update-btn:hover { filter: brightness(1.06); }
+.update-btn:disabled { animation: none; filter: saturate(.6); cursor: default; }
+@keyframes nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(240,180,82,0); } 50% { box-shadow: 0 0 0 4px rgba(240,180,82,0.22); } }
 .account-chip { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid transparent; }
 .account-chip:hover { border-color: var(--line-hi); background: #111115; }
 .account-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }

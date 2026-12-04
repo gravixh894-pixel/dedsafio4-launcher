@@ -6,10 +6,16 @@
   "fabricLoader": "latest",
   "gameFolderName": ".dedsafio4",
   "serverAddress": "",
-  "modpackManifestUrl": "",
+  "updateRepo": "TU-USUARIO/dedsafio4-launcher",
   "defaultRamGb": 6,
   "news": [
-    { "tag": "EVENTO", "text": "Prepara tu equipo: el Dedsafio 4 está por comenzar." },
-    { "tag": "LAUNCHER", "text": "Mantén el launcher abierto para recibir los mods del evento." }
+    {
+      "tag": "EVENTO",
+      "text": "Prepara tu equipo: el Dedsafio 4 está por comenzar."
+    },
+    {
+      "tag": "LAUNCHER",
+      "text": "Mantén el launcher abierto para recibir los mods del evento."
+    }
   ]
 }

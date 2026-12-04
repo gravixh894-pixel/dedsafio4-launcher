@@ -10,7 +10,8 @@ Launcher del evento **Dedsafio 4** de **LJJ Studios**. Instala y abre Minecraft 
 
 - Descarga Java 21 por su cuenta (Eclipse Temurin), así nadie tiene que instalarlo.
 - Instala el último Fabric Loader estable para 1.21.1, o la versión fija que pongas en la configuración.
-- Sincroniza los mods del evento desde un archivo JSON publicado en internet. Los mods que cada jugador agregue a mano no se tocan.
+- Los mods del evento vienen dentro del launcher. Minecraft los carga desde la carpeta interna de la app y no usa la carpeta mods del jugador, así que nadie tiene que instalarlos ni puede agregar otros.
+- Se actualiza solo: cuando publicas una versión nueva, aparece el botón Actualizar.
 - Pestaña de skins con vista 3D: se suben desde un archivo, un enlace o copiando la de un jugador premium.
 - Cuentas premium (Microsoft) y no premium. El token de Microsoft se guarda cifrado con el llavero del sistema.
 - Puede meter al jugador directo al servidor del evento al abrir el juego.
@@ -32,29 +33,47 @@ Todo se cambia en `config/launcher.json`:
 
 | Campo | Para qué sirve |
 |---|---|
+| `updateRepo` | Repositorio de GitHub donde se publican las versiones, en forma `usuario/repo`. **Cámbialo antes de publicar.** |
 | `serverAddress` | IP del servidor, por ejemplo `play.dedsafio4.net` o `123.45.67.89:25565`. Vacío = no entra directo. |
-| `modpackManifestUrl` | URL del JSON con la lista de mods. Vacío = no descarga mods. |
 | `fabricLoader` | `latest` o una versión fija como `0.16.14`. Conviene fijarla cuando arranque el evento. |
 | `defaultRamGb` | RAM que se asigna la primera vez. |
-| `news` | Mensajes que rotan en el panel de abajo. |
+| `news` | Mensajes que rotan en el panel de juego. |
 
-### Lista de mods
+## Mods
 
-Copia `modpack.example.json`, pon los mods reales y súbelo a algún lugar con enlace directo (un release de GitHub, un Gist "raw", tu hosting). Pega ese enlace en `modpackManifestUrl`.
+Los mods van en la carpeta `modpack/`. Todo `.jar` que esté ahí se empaqueta dentro del launcher y es lo único que carga Minecraft (el launcher le pasa `-Dfabric.modsFolder` apuntando a esa carpeta).
 
-Cada mod lleva `file` (nombre del .jar), `url` (descarga directa) y opcionalmente `sha1`. Si pones el `sha1`, el launcher comprueba que el archivo llegó bien y lo vuelve a bajar si alguien lo modificó. Para sacarlo:
+- **Mods de Modrinth:** agrega su nombre corto (el que sale en la URL de Modrinth) a `modpack/modrinth.json` y corre `npm run mods`. Baja la última versión para Fabric y la versión de Minecraft del evento, y reemplaza la anterior si había. Ya vienen Fabric API y CustomSkinLoader (este último hace falta para las skins sin premium).
+- **Mods propios** (como Meteors): copia el `.jar` en `modpack/`.
+
+Los jugadores no ven esta carpeta: en Windows queda dentro de la carpeta de instalación (`resources\modpack`) y en Mac dentro del paquete de la app. Ocultos no es lo mismo que imposibles de sacar; alguien que sepa buscar puede encontrarlos.
+
+## Publicar una actualización
+
+Una sola vez:
+
+1. Crea el repositorio en GitHub y súbele este proyecto. Pon `usuario/repo` en `updateRepo`.
+2. El repo de `updateRepo` tiene que ser **público**: los launchers de los jugadores descargan de ahí sin iniciar sesión. Si quieres que el código siga privado, crea un segundo repo público solo para las versiones (por ejemplo `dedsafio4-updates`), ponlo en `updateRepo` y agrega en el repo del código un secreto `RELEASE_TOKEN` con un token de GitHub que tenga permiso de escritura en el repo público.
+3. Genera el primer instalador y repártelo a los jugadores (ver abajo).
+
+Cada vez que cambies algo (mods, diseño, ajustes):
 
 ```bash
-shasum -a 1 archivo.jar      # macOS / Linux
-certutil -hashfile archivo.jar SHA1   # Windows
+npm version patch          # 1.0.0 → 1.0.1 (crea la etiqueta v1.0.1)
+git push --follow-tags     # GitHub compila Windows y Mac y publica el Release
 ```
 
-Cuando cambies la lista, sube la nueva versión del JSON y los jugadores la reciben la próxima vez que le den a Jugar. Los mods que quites de la lista se borran de su carpeta.
+Cuando termine la compilación (unos 10 minutos, se ve en la pestaña Actions de GitHub), a cada jugador que abra el launcher le aparece arriba el botón **ACTUALIZAR A v1.0.1**:
+
+- **Windows:** descarga la versión nueva, se cierra y se abre actualizado.
+- **Mac:** sin firma de Apple el sistema no deja que una app se reemplace sola, así que el botón abre la página de descarga y el jugador instala el `.dmg` encima. Con una cuenta de Apple Developer (99 USD al año) y la app firmada, se actualiza sola igual que en Windows.
+
+Si no quieres usar GitHub Actions, también puedes publicar desde tu equipo con `GH_TOKEN=tu_token npm run release` (Windows se compila mejor desde Windows y Mac desde una Mac).
 
 ## Skins
 
 - **Con cuenta de Microsoft** la skin se sube al perfil del jugador con la API de Mojang, igual que desde minecraft.net. La ve todo el mundo en cualquier servidor.
-- **Sin premium** el launcher instala [CustomSkinLoader](https://modrinth.com/mod/customskinloader) desde Modrinth la primera vez que se juega con una skin puesta, y copia la skin a `.dedsafio4/CustomSkinLoader/LocalSkin/skins/<nombre>.png`. También deja LocalSkin primero en la lista de carga, para que si el nombre coincide con una cuenta premium no aparezca la skin de esa cuenta. En este modo el tipo de brazos lo detecta el mod a partir de la imagen.
+- **Sin premium** se usa [CustomSkinLoader](https://modrinth.com/mod/customskinloader), que viaja en `modpack/`. El launcher copia la skin a `.dedsafio4/CustomSkinLoader/LocalSkin/skins/<nombre>.png`. También deja LocalSkin primero en la lista de carga, para que si el nombre coincide con una cuenta premium no aparezca la skin de esa cuenta. En este modo el tipo de brazos lo detecta el mod a partir de la imagen.
 
 Las skins que sube cada jugador se guardan en la carpeta de datos del launcher (`skins/`), con un máximo de 24.
 
@@ -76,7 +95,7 @@ npm run dist:win   # Windows: dist/Dedsafio4-Launcher-Setup-x.y.z.exe
 npm run dist:mac   # macOS:   dist/Dedsafio4-Launcher-x.y.z-arm64.dmg y -x64.dmg
 ```
 
-El instalador de Windows se genera mejor desde Windows y el de Mac desde una Mac. Sin firma de código, Windows SmartScreen mostrará "Editor desconocido" (los jugadores dan a *Más información → Ejecutar de todas formas*) y en macOS hay que abrirlo con clic derecho → Abrir la primera vez.
+Sin firma de código, Windows SmartScreen mostrará "Editor desconocido" (los jugadores dan a *Más información → Ejecutar de todas formas*) y en macOS hay que abrirlo con clic derecho → Abrir la primera vez.
 
 ## Estructura
 
@@ -85,7 +104,10 @@ main.js              proceso principal: ventana, ajustes, lanzamiento
 preload.js           puente seguro entre la interfaz y el proceso principal
 lib/java.js          descarga de Java 21
 lib/fabric.js        perfil de Fabric Loader
-lib/modpack.js       sincronización y lista de mods
+lib/updater.js       botón Actualizar (GitHub Releases)
+modpack/             mods del evento que van dentro del launcher
+tools/fetch-mods.js  baja mods de Modrinth a modpack/
+.github/workflows/   compila y publica cada versión nueva
 lib/auth.js          Microsoft y no premium
 lib/skins.js         biblioteca de skins, Mojang y CustomSkinLoader
 src/                 interfaz (HTML, CSS, JS, fuentes pixel, visor 3D)

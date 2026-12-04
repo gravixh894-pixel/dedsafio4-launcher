@@ -1,0 +1,15 @@
+{
+  "name": "Dedsafio 4",
+  "studio": "LJJ Studios",
+  "season": "Temporada 4",
+  "minecraftVersion": "1.21.1",
+  "fabricLoader": "latest",
+  "gameFolderName": ".dedsafio4",
+  "serverAddress": "",
+  "modpackManifestUrl": "",
+  "defaultRamGb": 6,
+  "news": [
+    { "tag": "EVENTO", "text": "Prepara tu equipo: el Dedsafio 4 está por comenzar." },
+    { "tag": "LAUNCHER", "text": "Mantén el launcher abierto para recibir los mods del evento." }
+  ]
+}

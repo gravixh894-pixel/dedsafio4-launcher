@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://mc-heads.net; style-src 'self' 'unsafe-inline'; font-src 'self'" />
+  <title>Dedsafio 4 Launcher</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Barra de título propia (Windows/Linux). En macOS se usan los botones nativos. -->
+  <header class="titlebar">
+    <div class="titlebar-name"><span class="dot"></span>DEDSAFIO 4 LAUNCHER</div>
+    <div class="win-buttons">
+      <button data-win="minimize" aria-label="Minimizar">—</button>
+      <button data-win="maximize" aria-label="Maximizar">▢</button>
+      <button data-win="close" class="close" aria-label="Cerrar">✕</button>
+    </div>
+  </header>
+
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="brand-emblem" src="../assets/emblem.svg" alt="" />
+        <div class="brand-text">
+          <div class="brand-name">DEDSAFIO</div>
+          <div class="brand-studio">LJJ STUDIOS</div>
+        </div>
+      </div>
+
+      <div class="nav-label">EL DESAFIO</div>
+      <nav class="nav">
+        <button class="nav-item active" data-page="play"><span class="nav-icon">▶</span>Jugar</button>
+        <button class="nav-item" data-page="mods"><span class="nav-icon">◆</span>Mods</button>
+        <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span>Ajustes</button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="mini-card">
+          <div class="mini-title">TEMPORADA 4</div>
+          <div class="mini-line" id="mini-version">1.21.1 · Fabric</div>
+        </div>
+        <div class="account-line">
+          <img id="side-head" class="head" alt="" />
+          <div>
+            <div id="side-name" class="side-name">Sin nombre</div>
+            <div id="side-type" class="side-type">No premium</div>
+          </div>
+        </div>
+        <div class="app-version" id="app-version">LJJ / v1.0.0</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- Escena de fondo -->
+      <div class="scene">
+        <div class="sky"></div>
+        <div class="sun"></div>
+        <img class="landscape" src="../assets/landscape.svg" alt="" />
+        <div class="custom-bg" id="custom-bg"></div>
+        <div class="lava-glow"></div>
+        <canvas id="embers"></canvas>
+        <div class="vignette"></div>
+      </div>
+
+      <!-- ===== Página: Jugar ===== -->
+      <section class="page active" id="page-play">
+        <div class="topbar">
+          <div class="chip chip-live"><span class="pulse"></span>INSCRIPCIONES ABIERTAS</div>
+          <button class="ghost-btn" data-open="game">Mis archivos</button>
+        </div>
+
+        <div class="hero">
+          <div class="hero-text">
+            <div class="kicker">LJJ STUDIOS PRESENTA</div>
+            <h1 class="title"><span class="title-main">DEDSAFIO</span></h1>
+            <div class="subtitle">SOBREVIVE. COMPITE. NO MUERAS.</div>
+            <div class="tags">
+              <span class="tag">MINECRAFT 1.21.1</span>
+              <span class="tag">FABRIC</span>
+              <span class="tag tag-hot">TEMPORADA 4</span>
+            </div>
+            <div class="quick">
+              <button class="block-btn" data-open="mods">Carpeta de mods</button>
+              <button class="block-btn" data-open="screenshots">Capturas</button>
+            </div>
+          </div>
+          <div class="hero-emblem">
+            <div class="emblem-glow"></div>
+            <img src="../assets/emblem.svg" alt="Emblema Dedsafio 4" />
+          </div>
+        </div>
+
+        <div class="launch-panel">
+          <div class="panel-head">
+            <div class="news" id="news"></div>
+          </div>
+          <div class="panel-body">
+            <div class="field">
+              <label>INSTALACION</label>
+              <div class="install">
+                <img src="../assets/emblem.svg" alt="" />
+                <div>
+                  <div class="install-name">Dedsafio 4</div>
+                  <div class="install-meta" id="install-meta">1.21.1 · Fabric</div>
+                </div>
+              </div>
+              <div class="pill" id="ram-pill">6 GB de RAM</div>
+            </div>
+
+            <div class="field player">
+              <label>JUGADOR</label>
+              <div class="player-row">
+                <img id="player-head" class="head big" alt="" />
+                <input id="player-name" maxlength="16" placeholder="Tu nombre" spellcheck="false" autocomplete="off" />
+              </div>
+              <div class="account-switch">
+                <button id="btn-ms" class="link-btn">Entrar con Microsoft</button>
+                <span id="name-hint" class="hint"></span>
+              </div>
+            </div>
+
+            <button class="play-btn" id="play-btn">
+              <span class="play-label">JUGAR</span>
+              <span class="play-sub" id="play-sub">Dedsafio 4</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Página: Mods ===== -->
+      <section class="page" id="page-mods">
+        <div class="page-head">
+          <div>
+            <h2>MODS</h2>
+            <p>Los mods del evento se instalan solos. Puedes desactivar los tuyos sin borrarlos.</p>
+          </div>
+          <button class="block-btn" data-open="mods">Abrir carpeta</button>
+        </div>
+        <div class="mod-list" id="mod-list"></div>
+      </section>
+
+      <!-- ===== Página: Ajustes ===== -->
+      <section class="page" id="page-settings">
+        <div class="page-head">
+          <div>
+            <h2>AJUSTES</h2>
+            <p>Se guardan al instante.</p>
+          </div>
+        </div>
+        <div class="settings-grid">
+          <div class="card">
+            <h3>Memoria</h3>
+            <div class="ram-row">
+              <input type="range" id="ram" min="2" max="16" step="1" />
+              <span class="ram-value" id="ram-value">6 GB</span>
+            </div>
+            <p class="muted" id="ram-help"></p>
+          </div>
+          <div class="card">
+            <h3>Ventana del juego</h3>
+            <div class="res-row">
+              <input type="number" id="res-w" min="800" max="7680" /> <span>×</span>
+              <input type="number" id="res-h" min="600" max="4320" />
+            </div>
+            <label class="check"><input type="checkbox" id="fullscreen" /> Pantalla completa</label>
+          </div>
+          <div class="card">
+            <h3>Al jugar</h3>
+            <label class="check"><input type="checkbox" id="autojoin" /> Entrar directo al servidor del evento</label>
+            <label class="check"><input type="checkbox" id="close-on-launch" /> Ocultar el launcher mientras juego</label>
+          </div>
+          <div class="card">
+            <h3>Cuenta</h3>
+            <p class="muted" id="account-desc"></p>
+            <button class="block-btn" id="btn-logout">Usar nombre sin premium</button>
+          </div>
+          <div class="card wide">
+            <h3>Argumentos de Java <span class="muted">(avanzado)</span></h3>
+            <input type="text" id="jvm-args" placeholder="-XX:+UseG1GC" spellcheck="false" />
+          </div>
+          <div class="card wide">
+            <h3>Carpetas</h3>
+            <div class="quick">
+              <button class="block-btn" data-open="game">Juego</button>
+              <button class="block-btn" data-open="mods">Mods</button>
+              <button class="block-btn" data-open="screenshots">Capturas</button>
+              <button class="block-btn" data-open="logs">Registros</button>
+            </div>
+            <p class="muted mono" id="game-dir"></p>
+          </div>
+          <div class="card wide">
+            <h3>Registro</h3>
+            <pre class="log" id="log"></pre>
+          </div>
+        </div>
+      </section>
+
+      <footer class="statusbar">
+        <div class="status-text" id="status-text">Listo para el desafío</div>
+        <div class="progress"><div class="progress-fill" id="progress"></div></div>
+      </footer>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -372,37 +372,44 @@ api.onLog((m) => {
 });
 
 // ---------- Actualizaciones ----------
-const upd = { info: null, clicked: false };
+// En Windows la versión nueva se baja sola y se instala al cerrar el launcher;
+// el botón solo sirve para instalarla ya. En Mac abre la página de descarga.
+const upd = { info: null, clicked: false, readyShown: false };
 function renderUpdate(u) {
   const btn = $('#update-btn');
   const label = $('#update-label');
+  if (u.version) upd.info = u;
   if (u.state === 'available') {
-    upd.info = u;
     btn.hidden = false;
     btn.disabled = false;
-    label.textContent = u.canSelfInstall ? `ACTUALIZAR A v${u.version}` : `DESCARGAR v${u.version}`;
+    label.textContent = `DESCARGAR v${u.version}`;
     toast(`Hay una versión nueva del launcher (v${u.version}).`);
   } else if (u.state === 'downloading') {
+    btn.hidden = false;
     btn.disabled = true;
-    label.textContent = `DESCARGANDO ${Math.floor(u.percent || 0)}%`;
-    setStatus('Descargando actualización…', u.percent || 0);
+    label.textContent = `DESCARGANDO v${u.version || ''} · ${Math.floor(u.percent || 0)}%`;
   } else if (u.state === 'ready') {
-    label.textContent = 'REINICIANDO…';
-    setStatus('Actualización lista. Reiniciando el launcher…', 100);
+    btn.hidden = false;
+    btn.disabled = false;
+    label.textContent = 'REINICIAR Y ACTUALIZAR';
+    if (!upd.readyShown) {
+      upd.readyShown = true;
+      toast(`La versión ${u.version} se instalará sola cuando cierres el launcher.`);
+    }
   } else if (u.state === 'error' && upd.clicked) {
     btn.disabled = false;
     if (upd.info) label.textContent = `REINTENTAR v${upd.info.version}`;
-    setStatus('No se pudo actualizar', null);
     toast(`No se pudo actualizar: ${u.message}`, 'error');
   }
 }
 api.onUpdate(renderUpdate);
 $('#update-btn').addEventListener('click', async () => {
   upd.clicked = true;
-  if (state.busy) { toast('Cierra Minecraft antes de actualizar.', 'error'); return; }
+  if (state.busy) { toast('Cierra Minecraft antes de reiniciar el launcher.', 'error'); return; }
   try {
     const r = await api.startUpdate();
     if (r && r.state === 'opened') toast('Se abrió la página de descarga. Instala la versión nueva encima de la actual.');
+    if (r && r.state === 'restarting') { $('#update-label').textContent = 'REINICIANDO…'; setStatus('Instalando la actualización…', 100); }
   } catch (err) {
     toast(cleanError(err), 'error');
   }

@@ -216,6 +216,15 @@ ipcMain.handle('game:launch', async () => {
       }
     }
 
+    // Si el launcher viene sin mods, Fabric apunta a una carpeta vacía propia,
+    // así tampoco se cargan mods puestos a mano en la carpeta normal.
+    let modsFolder = MODPACK_DIR;
+    const hasMods = fs.existsSync(MODPACK_DIR) && fs.readdirSync(MODPACK_DIR).some((f) => f.endsWith('.jar'));
+    if (!hasMods) {
+      modsFolder = path.join(GAME_DIR, '.sin-mods');
+      fs.mkdirSync(modsFolder, { recursive: true });
+    }
+
     const launcher = new Client();
     const opts = {
       root: GAME_DIR,
@@ -225,7 +234,7 @@ ipcMain.handle('game:launch', async () => {
       memory: { max: `${settings.ramGb}G`, min: '1G' },
       window: settings.fullscreen ? { fullscreen: true } : { width: settings.width, height: settings.height },
       customArgs: [
-        `-Dfabric.modsFolder=${MODPACK_DIR}`,
+        `-Dfabric.modsFolder=${modsFolder}`,
         ...(settings.jvmArgs ? settings.jvmArgs.split(/\s+/).filter(Boolean) : []),
       ],
       overrides: { maxSockets: 8 },

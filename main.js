@@ -160,6 +160,22 @@ ipcMain.handle('ljj:register', async (_e, { username, email, password }) => save
 ipcMain.handle('ljj:login', async (_e, { login, password }) => saveLjjSession(
   await ljj.login(String(login || '').trim(), String(password || ''))
 ));
+// Al abrir el launcher: comprueba que la sesión guardada siga valiendo (la
+// cuenta pudo borrarse o cerrarse desde el panel) y de paso renueva la IP.
+ipcMain.handle('ljj:refresh', async () => {
+  const s = loadSettings();
+  const token = s.ljj && unsealLjj(s.ljj.token);
+  if (!ljj.enabled || !token) return publicSettings(s);
+  try {
+    const res = await ljj.session(token);
+    const patch = { ljj: { username: res.username, token: s.ljj.token } };
+    if (s.account.type !== 'microsoft') patch.account = { type: 'offline', name: res.username };
+    return publicSettings(saveSettings(patch));
+  } catch (err) {
+    if (err.status === 401) return publicSettings(saveSettings({ ljj: { username: s.ljj.username, token: null } }));
+    return publicSettings(s); // sin internet: se deja como estaba
+  }
+});
 ipcMain.handle('ljj:logout', async () => {
   const s = loadSettings();
   const token = s.ljj && unsealLjj(s.ljj.token);
@@ -247,6 +263,11 @@ ipcMain.on('window:control', (_e, action) => {
   if (action === 'minimize') win.minimize();
   if (action === 'maximize') (win.isMaximized() ? win.unmaximize() : win.maximize());
   if (action === 'close') win.close();
+  if (action === 'reload') {
+    // Recarga la interfaz y vuelve a buscar actualizaciones.
+    win.webContents.once('did-finish-load', () => setTimeout(() => updater.check(), 1500));
+    win.webContents.reload();
+  }
 });
 
 ipcMain.handle('game:launch', async () => {

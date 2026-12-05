@@ -47,6 +47,11 @@ function showPage(id) {
 $$('.nav-item').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.page)));
 $$('[data-page-link]').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.pageLink)));
 $$('[data-open]').forEach((b) => b.addEventListener('click', () => api.openFolder(b.dataset.open)));
+$('#reload-btn').addEventListener('click', () => {
+  if (state.busy) { toast('Espera a que termine o se cierre Minecraft para recargar.', 'error'); return; }
+  $('#reload-btn').classList.add('spin');
+  api.windowControl('reload');
+});
 $$('[data-win]').forEach((b) => b.addEventListener('click', () => api.windowControl(b.dataset.win)));
 
 // ---------- Cuenta ----------
@@ -58,7 +63,7 @@ function renderAccount() {
   input.value = ljjName || acc.name || '';
   input.disabled = ms || !!ljjName;
   $('#btn-ms').textContent = ms ? 'Cambiar a sin premium' : 'Entrar con Microsoft';
-  $('#side-name').textContent = acc.name || 'Sin nombre';
+  $('#side-name').textContent = ljjName || acc.name || 'Sin nombre';
   $('#side-type').textContent = ms ? 'PREMIUM' : (ljjName ? 'LJJ ACCOUNTS' : 'NO PREMIUM');
   refreshHeads();
   $('#account-desc').textContent = ms
@@ -286,7 +291,8 @@ async function headFromSkin(src) {
 }
 async function refreshHeads() {
   const acc = state.settings.account || {};
-  let src = headUrl(acc.name);
+  const ljjName = acc.type !== 'microsoft' && ljjLoggedIn() ? state.settings.ljj.username : null;
+  let src = headUrl(ljjName || acc.name);
   const worn = skinState.list.find((x) => x.id === state.settings.skinId);
   if (acc.type !== 'microsoft' && worn) src = await headFromSkin(worn.data);
   $('#side-head').src = src;
@@ -593,6 +599,14 @@ document.addEventListener('visibilitychange', syncVideo);
   $('#mini-version').textContent = ver;
   renderAccount();
   checkLjjName($('#player-name').value.trim());
+  if (ljjEnabled() && ljjLoggedIn()) {
+    api.ljjRefresh().then((fresh) => {
+      const lost = !(fresh.ljj && fresh.ljj.loggedIn);
+      state.settings = fresh;
+      renderAccount();
+      if (lost) toast('Tu sesión de LJJ Accounts ya no es válida. Inicia sesión otra vez para jugar.', 'error');
+    }).catch(() => {});
+  }
   renderSettings(info);
   api.listSkins().then(({ skins }) => { skinState.list = skins; refreshHeads(); });
   startNews(info.config.news);

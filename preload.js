@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('launcher', {
   ljjCheck: (username) => ipcRenderer.invoke('ljj:check', username),
   ljjRegister: (data) => ipcRenderer.invoke('ljj:register', data),
   ljjLogin: (data) => ipcRenderer.invoke('ljj:login', data),
+  ljjRefresh: () => ipcRenderer.invoke('ljj:refresh'),
   ljjLogout: () => ipcRenderer.invoke('ljj:logout'),
   startUpdate: () => ipcRenderer.invoke('update:start'),
   checkUpdate: () => ipcRenderer.invoke('update:check'),

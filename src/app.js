@@ -861,6 +861,7 @@ document.addEventListener('visibilitychange', syncScene);
   state.totalRam = info.totalRamGb;
   if (info.platform === 'darwin') document.body.classList.add('mac');
   $('#app-version').textContent = `LJJ / v${info.version}`;
+  $('#about-version').textContent = `v${info.version}`;
   const ver = `${info.config.minecraftVersion} · Fabric`;
   $('#install-meta').textContent = ver;
   $('#mini-version').textContent = ver;

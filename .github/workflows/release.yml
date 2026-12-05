@@ -22,6 +22,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Descargar mods de Modrinth
+        run: npm run mods
       - name: Compilar el instalador
         run: npx electron-builder --config electron-builder.config.js --win --publish never
         env:
@@ -57,6 +59,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Descargar mods de Modrinth
+        run: npm run mods
       - name: Compilar para Mac
         run: npx electron-builder --config electron-builder.config.js --mac --publish never
       - name: Subir a Releases

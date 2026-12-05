@@ -721,6 +721,7 @@ async function pingServer() {
     pill.hidden = false;
     pill.classList.toggle('on', !!r.online);
     pill.classList.toggle('off', !r.online);
+    pill.classList.remove('starting');
     if (r.online) {
       $('#server-text').innerHTML = '';
       const t = document.createElement('span'); t.textContent = `EN LÍNEA ${r.players}/${r.max}`;
@@ -728,8 +729,9 @@ async function pingServer() {
       $('#server-text').append(t, ms);
       pill.title = `${r.address}${r.motd ? ' · ' + r.motd : ''}${r.version ? ' · ' + r.version : ''}`;
     } else {
-      $('#server-text').textContent = 'SERVIDOR APAGADO';
-      pill.title = `${r.address} · ${r.error || 'No responde'}`;
+      $('#server-text').textContent = r.state === 'starting' ? 'SERVIDOR INICIANDO' : 'SERVIDOR APAGADO';
+      pill.classList.toggle('starting', r.state === 'starting');
+      pill.title = `${r.address} · ${r.motd || r.error || 'No responde'}`;
     }
     syncInfobar();
   } catch { pill.hidden = true; syncInfobar(); }

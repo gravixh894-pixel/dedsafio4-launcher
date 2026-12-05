@@ -477,3 +477,4 @@ body.has-infobar { --infobar: 40px; }
 .about-logo { height: 54px; width: auto; opacity: .9; }
 .about-title { font-family: 'Display'; font-weight: 700; font-size: 18px; }
 .nav-studio { height: 34px; width: auto; margin-left: -12px; padding-left: 14px; border-left: 1px solid var(--line-hi); opacity: .9; }
+.server-pill.starting .dot { background: var(--gold); animation: blink 1s ease-in-out infinite; }

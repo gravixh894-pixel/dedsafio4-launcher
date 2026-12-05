@@ -4,8 +4,9 @@ Todo .jar que pongas en esta carpeta viaja dentro del launcher y es lo único
 que carga Minecraft. Los jugadores no tienen que instalar nada.
 
 - Mods de Modrinth: agrega su nombre corto (el de la URL de Modrinth) a
-  modrinth.json y corre  npm run mods
+  modrinth.json. GitHub los descarga solo al publicar cada versión, así que
+  no hace falta bajarlos ni ponerlos aquí a mano.
 - Mods propios (por ejemplo Meteors): copia el .jar aquí.
 
-Para que los jugadores reciban un cambio, publica una versión nueva del
-launcher (ver README, "Publicar una actualización").
+No pongas a mano un .jar de un mod que ya esté en modrinth.json: quedaría
+duplicado y Minecraft no abriría.

@@ -77,6 +77,15 @@ export const ADMIN_HTML = `<!DOCTYPE html>
   .grid2 > div > .lbl { margin-bottom: 6px; }
   .savebar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 14px 0; background: linear-gradient(transparent, var(--bg) 40%); }
   .span2 { grid-column: span 2; }
+  .rows { display: flex; flex-direction: column; gap: 8px; }
+  .row-ed { display: grid; gap: 8px; align-items: center; }
+  .row-ed.cr { grid-template-columns: 1fr 1fr 140px 2fr 36px; }
+  .row-ed.rs { grid-template-columns: 2fr 60px 150px 1fr 36px; }
+  .row-ed input[type=color] { width: 100%; height: 40px; padding: 2px; background: var(--field); border: 1px solid var(--line-hi); border-radius: 6px; }
+  .row-ed .x { width: 36px; height: 40px; border: 1px solid var(--line-hi); border-radius: 6px; color: var(--muted); }
+  .row-ed .x:hover { color: #ff8a73; border-color: #ff8a73; }
+  .rpill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; font-size: 12px; font-weight: 600; border: 1px solid; border-radius: 4px; justify-self: start; }
+  .rpill svg { width: 13px; height: 13px; }
   pre.log { white-space: pre-wrap; word-break: break-all; max-height: 60vh; overflow: auto; background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 12px; font-size: 12px; }
   .modal .card.wide { width: 900px; }
   @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } .span2 { grid-column: auto; } .stats { grid-template-columns: 1fr; } .top { flex-direction: column; align-items: flex-start; } }
@@ -172,8 +181,15 @@ export const ADMIN_HTML = `<!DOCTYPE html>
       </div>
       <div class="card sect span2">
         <h3>Creadores</h3>
-        <textarea id="c-creators" placeholder="Nombre de Minecraft | Rol o descripción | https://enlace-a-su-canal"></textarea>
-        <div class="help">Uno por línea: nombre de Minecraft, rol y enlace separados por |. El rol y el enlace son opcionales. Salen en la pestaña CREADORES con su cabeza de Minecraft.</div>
+        <div class="rows" id="cr-rows"></div>
+        <button class="btn" id="cr-add" type="button">+ Agregar creador</button>
+        <div class="help">Nombre de Minecraft, rol, plataforma y enlace a su canal. Salen en la pestaña CREADORES con la etiqueta de su plataforma.</div>
+      </div>
+      <div class="card sect span2">
+        <h3>Estilo de los roles</h3>
+        <div class="rows" id="rs-rows"></div>
+        <button class="btn" id="rs-add" type="button">+ Agregar estilo de rol</button>
+        <div class="help">Escribe el rol igual que en las listas de jugadores (no importan mayúsculas). Todos los que tengan ese rol salen con ese color e ícono.</div>
       </div>
       <div class="card sect span2">
         <h3>Orden de los grupos en JUGADORES</h3>
@@ -403,7 +419,8 @@ export const ADMIN_HTML = `<!DOCTYPE html>
     $('c-live-on').checked = c.live.on; $('c-live-url').value = c.live.url; $('c-live-label').value = c.live.label;
     $('c-ann-text').value = c.announcement.text; $('c-ann-level').value = c.announcement.level;
     LINKS.forEach((k) => { $('c-l-' + k).value = c.links[k] || ''; });
-    $('c-creators').value = c.creators.map((x) => [x.name, x.role, x.url].filter((v, i) => v || i === 0).join(' | ')).join('\\n');
+    $('cr-rows').textContent = ''; c.creators.forEach(addCreatorRow);
+    $('rs-rows').textContent = ''; (c.roleStyles || []).forEach(addStyleRow);
     const pl = (g) => c.players.filter((x) => x.group === g).map((x) => [x.name, x.role].filter(Boolean).join(' | ')).join('\\n');
     const GROUPS = [['nutria', 'Nutrias'], ['paga', 'Jugadores de paga'], ['invitado', 'Jugadores invitados']];
     [0, 1, 2].forEach((i) => {
@@ -420,6 +437,59 @@ export const ADMIN_HTML = `<!DOCTYPE html>
     $('c-options').value = c.options;
     $('c-status').textContent = '';
   }
+  const ROLE_ICONS = {
+  corona: 'M2 12h12v2H2zM2 4l3 4 3-5 3 5 3-4v7H2z',
+  espada: 'M13 1h2v2l-7 7 1 1-1 1-1-1-2 2 1 1-1 1-3-3 1-1 1 1 2-2-1-1 1-1 1 1z',
+  escudo: 'M8 1l6 2v4c0 4-3 7-6 8-3-1-6-4-6-8V3z',
+  corazon: 'M8 14L2 8a3.5 3.5 0 0 1 6-4 3.5 3.5 0 0 1 6 4z',
+  estrella: 'M8 1l2 5h5l-4 3 1.5 5L8 11l-4.5 3L5 9 1 6h5z',
+  pico: 'M2 4c3-3 9-3 12 0l-1 1c-1-1-3-2-4-2l-6 11H1l6-11C6 3 4 4 3 5z',
+  llama: 'M8 1c1 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3-1-3 0-6 1-8z',
+  calavera: 'M8 1a6 6 0 0 0-6 6c0 2 1 3 2 4v3h8v-3c1-1 2-2 2-4a6 6 0 0 0-6-6zM5 6v2h2V6zm4 0v2h2V6z',
+  rayo: 'M9 1L3 9h4l-1 6 6-8H8z',
+  hoja: 'M14 2C6 2 2 6 2 12l1 1c1-2 3-4 6-5-2 2-3 3-4 5 6 0 9-5 9-11z',
+  gema: 'M4 2h8l3 4-7 8-7-8z',
+  ojo: 'M8 3C4 3 1 8 1 8s3 5 7 5 7-5 7-5-3-5-7-5zm0 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  cruz: 'M6 1h4v5h5v4h-5v5H6v-5H1V6h5z',
+  martillo: 'M1 3h9l2 2v2h-3v8H6V7H1z',
+};
+  const ICON_LABELS = { corona: 'Corona', espada: 'Espada', escudo: 'Escudo', corazon: 'Corazón', estrella: 'Estrella', pico: 'Pico', llama: 'Llama', calavera: 'Calavera', rayo: 'Rayo', hoja: 'Hoja', gema: 'Gema', ojo: 'Ojo', cruz: 'Cruz', martillo: 'Martillo' };
+  const el = (tag, cls, props) => { const e = document.createElement(tag); if (cls) e.className = cls; Object.assign(e, props || {}); return e; };
+  const xBtn = (row) => { const b = el('button', 'x', { type: 'button', textContent: '✕', title: 'Quitar' }); b.addEventListener('click', () => row.remove()); return b; };
+  function addCreatorRow(x) {
+    x = x || {};
+    const row = el('div', 'row-ed cr');
+    const sel = el('select', 'p');
+    [['', 'Plataforma…'], ['kick', 'Kick'], ['youtube', 'YouTube'], ['tiktok', 'TikTok'], ['twitch', 'Twitch']].forEach(([v, t]) => sel.appendChild(el('option', '', { value: v, textContent: t })));
+    sel.value = x.platform || '';
+    row.append(el('input', 'n', { type: 'text', placeholder: 'Nombre de Minecraft', value: x.name || '', maxLength: 16 }),
+      el('input', 'r', { type: 'text', placeholder: 'Rol (ej: Streamer)', value: x.role || '', maxLength: 40 }),
+      sel, el('input', 'u', { type: 'url', placeholder: 'https://enlace-a-su-canal', value: x.url || '' }), xBtn(row));
+    $('cr-rows').appendChild(row);
+  }
+  function addStyleRow(x) {
+    x = x || {};
+    const row = el('div', 'row-ed rs');
+    const role = el('input', 'r', { type: 'text', placeholder: 'Rol (ej: Líder)', value: x.role || '', maxLength: 40 });
+    const color = el('input', 'c', { type: 'color', value: x.color || '#f0b452' });
+    const icon = el('select', 'i');
+    icon.appendChild(el('option', '', { value: '', textContent: 'Sin ícono' }));
+    Object.keys(ROLE_ICONS).forEach((k) => icon.appendChild(el('option', '', { value: k, textContent: ICON_LABELS[k] })));
+    icon.value = x.icon || '';
+    const prev = el('span', 'rpill');
+    const paint = () => {
+      prev.textContent = '';
+      if (icon.value) { prev.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 16 16" fill="currentColor" fill-rule="evenodd"><path d="' + ROLE_ICONS[icon.value] + '"/></svg>'); }
+      prev.append((role.value || 'ROL').toUpperCase());
+      prev.style.color = color.value; prev.style.borderColor = color.value + '80'; prev.style.background = color.value + '14';
+    };
+    [role, color, icon].forEach((e) => e.addEventListener('input', paint)); paint();
+    row.append(role, color, icon, prev, xBtn(row));
+    $('rs-rows').appendChild(row);
+  }
+  $('cr-add').addEventListener('click', () => addCreatorRow());
+  $('rs-add').addEventListener('click', () => addStyleRow());
+
   let lastAnn = '';
   async function loadConfig() {
     try { const d = await api('/v1/admin/config'); lastAnn = d.config.announcement.text; fillConfig(d.config); } catch (e) { toast(e.message, true); }
@@ -435,7 +505,8 @@ export const ADMIN_HTML = `<!DOCTYPE html>
       live: { on: $('c-live-on').checked, url: $('c-live-url').value.trim(), label: $('c-live-label').value },
       announcement: { text: annText, level: $('c-ann-level').value, id: annText ? (annText === lastAnn ? undefined : String(Date.now())) : '' },
       links,
-      creators: lines($('c-creators').value).map((l) => { const [name, role, url] = l.split('|').map((x) => (x || '').trim()); return { name, role, url }; }),
+      creators: [...$('cr-rows').children].map((r) => ({ name: r.querySelector('.n').value.trim(), role: r.querySelector('.r').value.trim(), platform: r.querySelector('.p').value, url: r.querySelector('.u').value.trim() })).filter((x) => x.name),
+      roleStyles: [...$('rs-rows').children].map((r) => ({ role: r.querySelector('.r').value.trim(), color: r.querySelector('.c').value, icon: r.querySelector('.i').value })).filter((x) => x.role),
       players: [['invitado', 'c-p-inv'], ['paga', 'c-p-paga'], ['nutria', 'c-n-rol', 'rol'], ['nutria', 'c-n-mod', 'mod']].flatMap(([group, id, nutria]) => lines($(id).value).map((l) => { const [name, role] = l.split('|').map((x) => (x || '').trim()); return { name, role, group, nutria }; })),
       playersOrder: [0, 1, 2].map((i) => $('c-ord-' + i).value),
       credits: lines($('c-credits').value).map((l) => { const [name, role, url] = l.split('|').map((x) => (x || '').trim()); return { name, role, url }; }),

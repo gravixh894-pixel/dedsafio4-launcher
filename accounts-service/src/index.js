@@ -218,11 +218,15 @@ async function verify(request, env, url) {
 // Se guarda como un JSON en la tabla settings. sanitizeConfig limpia todo lo
 // que llega del panel para que el launcher nunca reciba datos raros.
 
+const PLATFORMS = ['kick', 'youtube', 'tiktok', 'twitch'];
+const ROLE_ICON_NAMES = ['corona', 'espada', 'escudo', 'corazon', 'estrella', 'pico', 'llama', 'calavera', 'rayo', 'hoja', 'gema', 'ojo', 'cruz', 'martillo'];
+
 const DEFAULT_CONFIG = {
   event: { label: 'INSCRIPCIONES ABIERTAS', start: '' },
   live: { on: false, url: '', label: 'EN VIVO' },
   links: { discord: '', youtube: '', tiktok: '', kick: '', twitch: '', instagram: '', x: '' },
   creators: [],
+  roleStyles: [],
   players: [],
   playersOrder: ['nutria', 'paga', 'invitado'],
   credits: [],
@@ -248,9 +252,17 @@ function sanitizeConfig(c) {
     event: { label: str(e.label, 40) || DEFAULT_CONFIG.event.label, start: start && !isNaN(Date.parse(start)) ? new Date(start).toISOString() : '' },
     live: { on: !!l.on, url: httpUrl(l.url), label: str(l.label, 24) || 'EN VIVO' },
     links,
-    creators: (Array.isArray(c.creators) ? c.creators : []).slice(0, 60).map((x) => ({
-      name: str(x && x.name, 16), role: str(x && x.role, 40), url: httpUrl(x && x.url),
-    })).filter((x) => NAME_RE.test(x.name)),
+    creators: (Array.isArray(c.creators) ? c.creators : []).slice(0, 60).map((x) => {
+      const url = httpUrl(x && x.url);
+      let platform = PLATFORMS.includes(x && x.platform) ? x.platform : '';
+      if (!platform && url) platform = PLATFORMS.find((p) => url.toLowerCase().includes(p === 'youtube' ? 'youtu' : p)) || '';
+      return { name: str(x && x.name, 16), role: str(x && x.role, 40), url, platform };
+    }).filter((x) => NAME_RE.test(x.name)),
+    roleStyles: (Array.isArray(c.roleStyles) ? c.roleStyles : []).slice(0, 60).map((x) => ({
+      role: str(x && x.role, 40),
+      color: /^#[0-9a-f]{6}$/i.test((x && x.color) || '') ? x.color.toLowerCase() : '',
+      icon: ROLE_ICON_NAMES.includes(x && x.icon) ? x.icon : '',
+    })).filter((x) => x.role && (x.color || x.icon)),
     players: (Array.isArray(c.players) ? c.players : []).slice(0, 400).map((x) => ({
       name: str(x && x.name, 16), role: str(x && x.role, 40),
       group: ['paga', 'nutria'].includes(x && x.group) ? x.group : 'invitado',

@@ -683,7 +683,16 @@ function renderCreators(list) {
     const box = document.createElement('div');
     const name = document.createElement('div'); name.className = 'creator-name'; name.textContent = cr.name;
     box.appendChild(name);
-    if (cr.role) { const r = document.createElement('div'); r.className = 'creator-role'; r.textContent = cr.role; box.appendChild(r); }
+    const meta = document.createElement('div'); meta.className = 'pills';
+    if (cr.platform && PLATFORM_NAMES[cr.platform]) {
+      const p = document.createElement('span');
+      p.className = `platform-pill pf-${cr.platform}`;
+      p.innerHTML = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M4.2 4.2a5.4 5.4 0 0 0 0 7.6l1-1a4 4 0 0 1 0-5.6zm7.6 0-1 1a4 4 0 0 1 0 5.6l1 1a5.4 5.4 0 0 0 0-7.6z"/></svg>';
+      p.append(PLATFORM_NAMES[cr.platform]);
+      meta.appendChild(p);
+    }
+    if (cr.role) meta.appendChild(rolePill(cr.role));
+    if (meta.children.length) box.appendChild(meta);
     if (cr.url) {
       const go = document.createElement('div'); go.className = 'creator-go'; go.textContent = 'VER SU CANAL →'; box.appendChild(go);
       card.addEventListener('click', () => api.openExternal(cr.url));
@@ -694,6 +703,27 @@ function renderCreators(list) {
 }
 
 const MC_NAME = /^[A-Za-z0-9_]{3,16}$/;
+const PLATFORM_NAMES = { kick: 'KICK', youtube: 'YOUTUBE', tiktok: 'TIKTOK', twitch: 'TWITCH' };
+
+// Etiqueta de rol con el color e ícono que se elijan en el panel.
+function rolePill(role, extraClass = '') {
+  const r = document.createElement('span');
+  r.className = 'role-pill' + (extraClass ? ' ' + extraClass : '');
+  const style = ((community.cfg && community.cfg.roleStyles) || []).find((x) => x.role.toLowerCase() === role.trim().toLowerCase());
+  if (style) {
+    if (style.icon && window.ROLE_ICONS && ROLE_ICONS[style.icon]) {
+      r.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 16 16" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="${ROLE_ICONS[style.icon]}"/></svg>`);
+    }
+    if (style.color) {
+      r.classList.add('styled');
+      r.style.color = style.color;
+      r.style.borderColor = style.color + '99';
+      r.style.background = style.color + '1f';
+    }
+  }
+  r.append(role.toUpperCase());
+  return r;
+}
 function personCard(name, role, url, tag = '') {
   const card = document.createElement(url ? 'button' : 'div');
   card.className = 'creator' + (url ? '' : ' nolink');
@@ -706,7 +736,7 @@ function personCard(name, role, url, tag = '') {
   box.appendChild(n);
   const pills = document.createElement('div'); pills.className = 'pills';
   if (tag) { const t = document.createElement('span'); t.className = 'role-pill tag-pill'; t.textContent = tag.toUpperCase(); pills.appendChild(t); }
-  if (role) { const r = document.createElement('span'); r.className = 'role-pill'; r.textContent = role.toUpperCase(); pills.appendChild(r); }
+  if (role) pills.appendChild(rolePill(role));
   if (pills.children.length) box.appendChild(pills);
   if (url) card.addEventListener('click', () => api.openExternal(url));
   card.append(img, box);

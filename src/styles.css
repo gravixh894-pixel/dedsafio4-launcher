@@ -506,3 +506,14 @@ button.credit:hover { border-color: var(--gold); }
 .creator.nutria-rol .tag-pill { color: #8fd3c8; border-color: rgba(143,211,200,0.45); background: rgba(143,211,200,0.08); }
 .creator.nutria-mod { border-color: rgba(154,140,255,0.4); }
 .creator.nutria-mod .tag-pill { color: #c9c2ff; border-color: rgba(154,140,255,0.5); background: rgba(154,140,255,0.1); }
+
+/* ---------- Plataforma de creadores y roles con estilo ---------- */
+.role-pill { display: inline-flex; align-items: center; gap: 4px; }
+.role-pill svg { width: 11px; height: 11px; flex-shrink: 0; }
+#group-paga .creator .role-pill.styled, .creator .role-pill.styled { /* el color viene del panel */ }
+.platform-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; font-family: 'Pixel', 'Body', sans-serif; font-size: 10px; letter-spacing: 1px; -webkit-font-smoothing: none; border: 1px solid; }
+.platform-pill svg { width: 11px; height: 11px; }
+.pf-kick { color: #0b0b0b; background: #53fc18; border-color: #53fc18; }
+.pf-youtube { color: #fff; background: #e1162d; border-color: #ff4d5e; }
+.pf-twitch { color: #fff; background: #7b3ff2; border-color: #a27bff; }
+.pf-tiktok { color: #fff; background: #111; border-color: #25f4ee; box-shadow: inset -2px 0 0 #fe2c55; }

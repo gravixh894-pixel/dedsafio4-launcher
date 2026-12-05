@@ -10,7 +10,9 @@
 //   POST /v1/login     { login, password }           -> { token, username }   (login = nombre o correo)
 //   POST /v1/session   { token }                     -> { username }          (renueva la IP)
 //   POST /v1/logout    { token }                     -> { ok }
-//   GET  /v1/verify?username=&ip=   (Authorization: Bearer SERVER_KEY) -> { registered, allowed, reason }
+//   GET  /v1/verify?username=&ip=   (Authorization: Bearer SERVER_KEY) -> { registered, allowed, whitelisted, reason }
+//   GET  /v1/launcher-config                      -> lo que el launcher muestra (evento, directo, redes, creadores, anuncio, servidor…)
+//   POST /v1/report    { username, version, note, system, log } -> { ok, id }
 //
 // Panel de administración (Authorization: Bearer ADMIN_KEY):
 //   GET  /admin                              página del panel
@@ -20,6 +22,8 @@
 //   POST /v1/admin/accounts/:id/logout       cierra todas sus sesiones
 //   POST /v1/admin/accounts/:id/password     { password } cambia la contraseña y cierra sus sesiones
 //   POST /v1/admin/accounts/:id/delete       borra la cuenta y deja el nombre libre
+//   GET  /v1/admin/config  ·  POST /v1/admin/config { config }   configuración del launcher
+//   GET  /v1/admin/reports  ·  GET /v1/admin/reports/:id  ·  POST /v1/admin/reports/:id/delete
 
 const NAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
@@ -197,13 +201,86 @@ async function verify(request, env, url) {
   const ip = normalizeIp(url.searchParams.get('ip'));
   if (!NAME_RE.test(username) || !ip) return fail('Faltan datos.');
 
+  const cfg = await getConfig(env);
+  const wl = cfg.whitelist || {};
+  const whitelisted = !wl.enabled || (wl.names || []).some((n) => n.toLowerCase() === username.toLowerCase());
+
   const acc = await env.DB.prepare('SELECT last_ip, last_login FROM accounts WHERE username_lower = ?').bind(username.toLowerCase()).first();
-  if (!acc) return json({ registered: false, allowed: true, reason: 'not_registered' });
+  if (!acc) return json({ registered: false, allowed: true, whitelisted, reason: whitelisted ? 'not_registered' : 'not_whitelisted' });
 
   const maxAge = Number(env.IP_MAX_AGE_HOURS || 720) * 3600e3;
-  if (!acc.last_ip || acc.last_ip !== ip) return json({ registered: true, allowed: false, reason: 'ip_mismatch' });
-  if (!acc.last_login || Date.now() - acc.last_login > maxAge) return json({ registered: true, allowed: false, reason: 'expired' });
-  return json({ registered: true, allowed: true, reason: 'ok' });
+  if (!acc.last_ip || acc.last_ip !== ip) return json({ registered: true, allowed: false, whitelisted, reason: 'ip_mismatch' });
+  if (!acc.last_login || Date.now() - acc.last_login > maxAge) return json({ registered: true, allowed: false, whitelisted, reason: 'expired' });
+  return json({ registered: true, allowed: true, whitelisted, reason: whitelisted ? 'ok' : 'not_whitelisted' });
+}
+
+// ---------- Configuración del launcher ----------
+// Se guarda como un JSON en la tabla settings. sanitizeConfig limpia todo lo
+// que llega del panel para que el launcher nunca reciba datos raros.
+
+const DEFAULT_CONFIG = {
+  event: { label: 'INSCRIPCIONES ABIERTAS', start: '' },
+  live: { on: false, url: '', label: 'EN VIVO' },
+  links: { discord: '', youtube: '', tiktok: '', kick: '', twitch: '', instagram: '', x: '' },
+  creators: [],
+  announcement: { id: '', text: '', level: 'info' },
+  server: { address: '' },
+  admins: [],
+  whitelist: { enabled: false, names: [] },
+  options: '',
+};
+
+const str = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max);
+const httpUrl = (v) => { const u = str(v, 400); return /^https:\/\/[^\s]+$/i.test(u) ? u : ''; };
+const names = (list, max) => [...new Set((Array.isArray(list) ? list : String(list || '').split(/[\s,]+/))
+  .map((n) => str(n, 16)).filter((n) => NAME_RE.test(n)))].slice(0, max);
+
+function sanitizeConfig(c) {
+  c = c && typeof c === 'object' ? c : {};
+  const e = c.event || {}, l = c.live || {}, k = c.links || {}, a = c.announcement || {}, w = c.whitelist || {};
+  const start = str(e.start, 40);
+  const links = {};
+  for (const key of Object.keys(DEFAULT_CONFIG.links)) links[key] = httpUrl(k[key]);
+  return {
+    event: { label: str(e.label, 40) || DEFAULT_CONFIG.event.label, start: start && !isNaN(Date.parse(start)) ? new Date(start).toISOString() : '' },
+    live: { on: !!l.on, url: httpUrl(l.url), label: str(l.label, 24) || 'EN VIVO' },
+    links,
+    creators: (Array.isArray(c.creators) ? c.creators : []).slice(0, 60).map((x) => ({
+      name: str(x && x.name, 16), role: str(x && x.role, 40), url: httpUrl(x && x.url),
+    })).filter((x) => NAME_RE.test(x.name)),
+    announcement: { id: str(a.id, 40), text: str(a.text, 280), level: ['info', 'warn', 'hot'].includes(a.level) ? a.level : 'info' },
+    server: { address: str((c.server || {}).address, 120).replace(/[^A-Za-z0-9.:\-\[\]]/g, '') },
+    admins: names(c.admins, 20),
+    whitelist: { enabled: !!w.enabled, names: names(w.names, 2000) },
+    options: str(c.options, 20000),
+  };
+}
+
+async function getConfig(env) {
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'launcher'").first();
+  if (!row) return sanitizeConfig(DEFAULT_CONFIG);
+  try { return sanitizeConfig(JSON.parse(row.value)); } catch { return sanitizeConfig(DEFAULT_CONFIG); }
+}
+
+async function launcherConfig(request, env) {
+  const cfg = await getConfig(env);
+  delete cfg.whitelist; // la lista blanca solo la ve el servidor
+  return new Response(JSON.stringify(cfg), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=30' },
+  });
+}
+
+async function report(request, env) {
+  const ip = clientIp(request);
+  const hour = Date.now() - 3600e3;
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM reports WHERE ip = ? AND created_at > ?').bind(ip, hour).first();
+  if (recent && recent.n >= 5) return fail('Ya mandaste varios reportes. Espera un rato.', 429);
+  const b = await readBody(request);
+  const res = await env.DB.prepare('INSERT INTO reports (username, version, note, system, log, ip, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(str(b.username, 16), str(b.version, 20), str(b.note, 1000), str(b.system, 2000), String(b.log || '').slice(-120000), ip, Date.now()).run();
+  // Se guardan los últimos 300.
+  await env.DB.prepare('DELETE FROM reports WHERE id NOT IN (SELECT id FROM reports ORDER BY id DESC LIMIT 300)').run();
+  return json({ ok: true, id: res.meta.last_row_id });
 }
 
 // ---------- Panel de administración ----------
@@ -272,6 +349,29 @@ async function admin(request, env, url) {
   if (!env.ADMIN_KEY) return fail('El panel está apagado: falta guardar ADMIN_KEY.', 503);
   if (!adminAuthorized(request, env)) return fail('Clave de administrador incorrecta.', 401);
   if (request.method === 'GET' && url.pathname === '/v1/admin/accounts') return adminList(request, env, url);
+  if (url.pathname === '/v1/admin/config') {
+    if (request.method === 'GET') return json({ config: await getConfig(env) });
+    if (request.method === 'POST') {
+      const { config } = await readBody(request);
+      const clean = sanitizeConfig(config);
+      await env.DB.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('launcher', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+        .bind(JSON.stringify(clean), Date.now()).run();
+      return json({ ok: true, config: clean });
+    }
+  }
+  if (request.method === 'GET' && url.pathname === '/v1/admin/reports') {
+    const rows = await env.DB.prepare('SELECT id, username, version, note, ip, created_at, length(log) AS size FROM reports ORDER BY id DESC LIMIT 100').all();
+    return json({ reports: rows.results, now: Date.now() });
+  }
+  const r = url.pathname.match(/^\/v1\/admin\/reports\/(\d+)(\/delete)?$/);
+  if (r && request.method === 'GET' && !r[2]) {
+    const row = await env.DB.prepare('SELECT * FROM reports WHERE id = ?').bind(Number(r[1])).first();
+    return row ? json({ report: row }) : fail('Ese reporte ya no existe.', 404);
+  }
+  if (r && request.method === 'POST' && r[2]) {
+    await env.DB.prepare('DELETE FROM reports WHERE id = ?').bind(Number(r[1])).run();
+    return json({ ok: true });
+  }
   const m = url.pathname.match(/^\/v1\/admin\/accounts\/(\d+)\/([a-z-]+)$/);
   if (request.method === 'POST' && m) return adminAction(request, env, Number(m[1]), m[2]);
   return fail('Ruta no encontrada.', 404);
@@ -303,6 +403,8 @@ export default {
         case 'POST /v1/logout': return await logout(request, env);
         case 'GET /v1/verify': return await verify(request, env, url);
         case 'GET /admin': return adminPage();
+        case 'GET /v1/launcher-config': return await launcherConfig(request, env);
+        case 'POST /v1/report': return await report(request, env);
         default:
           if (url.pathname.startsWith('/v1/admin/')) return await admin(request, env, url);
           return fail('Ruta no encontrada.', 404);

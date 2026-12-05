@@ -24,7 +24,13 @@ module.exports = {
     target: [{ target: 'dmg', arch: ['arm64', 'x64'] }, { target: 'zip', arch: ['arm64', 'x64'] }],
     icon: 'build/icon.png',
     category: 'public.app-category.games',
+    // Sin cuenta de desarrollador de Apple: firma "ad-hoc". Así abre en Macs
+    // con chip M1/M2/M3 (sin firma macOS dice que la app está dañada).
+    identity: '-',
+    hardenedRuntime: false,
+    gatekeeperAssess: false,
     artifactName: 'Dedsafio4-Launcher-${version}-${arch}.${ext}',
   },
+  dmg: { artifactName: 'Dedsafio4-Launcher-${version}-${arch}.${ext}' },
   linux: { target: ['AppImage'], icon: 'build/icon.png' },
 };

@@ -14,10 +14,14 @@
       <nav class="tabs" aria-label="Secciones">
         <button class="nav-item active" data-page="play">JUGAR</button>
         <button class="nav-item" data-page="skins">SKINS</button>
+        <button class="nav-item" data-page="creators" id="nav-creators" hidden>CREADORES</button>
         <button class="nav-item" data-page="settings">AJUSTES</button>
       </nav>
     </div>
     <div class="topnav-right">
+      <button class="icon-btn" id="admin-btn" title="Panel de organizador" aria-label="Panel de organizador" hidden>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
       <button class="update-btn" id="update-btn" hidden>
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 2v9M4 7l4 4 4-4M3 14h10"/></svg>
         <span id="update-label">ACTUALIZAR</span>
@@ -39,19 +43,48 @@
       </div>
     </div>
   </header>
+  <!-- Franja de la barra superior: servidor, cuenta regresiva, directo y redes (se llena desde el panel admin) -->
+  <div class="infobar" id="infobar" hidden>
+    <div class="info-left">
+      <button class="server-pill" id="server-pill" hidden title="Estado del servidor">
+        <span class="dot"></span><span id="server-text">BUSCANDO SERVIDOR</span>
+      </button>
+    </div>
+    <div class="info-center">
+      <div class="event-chip" id="event-chip" hidden>
+        <span class="event-label" id="event-label"></span><span class="event-time" id="event-time"></span>
+      </div>
+    </div>
+    <div class="info-right">
+      <button class="live-btn" id="live-btn" hidden><span class="live-dot"></span><span id="live-label">EN VIVO</span></button>
+      <div class="socials" id="socials" hidden>
+        <button class="social-main" id="social-discord" hidden>DISCORD</button>
+        <button class="icon-btn" id="social-more" title="Redes de LJJ Studios" aria-label="Redes de LJJ Studios" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>
+        </button>
+        <div class="social-menu" id="social-menu" hidden></div>
+      </div>
+    </div>
+  </div>
 
   <div class="app">
     <main class="main">
       <!-- Escena de fondo -->
       <div class="scene">
-        <video id="bg-video" class="bg-video" src="../assets/background.mp4" poster="../assets/background-poster.jpg" autoplay muted loop playsinline></video>
+        <div class="bg-image"></div>
+        <div class="sun-glow"></div>
+        <canvas id="motes"></canvas>
         <div class="shade"></div>
       </div>
 
       <!-- ===== Página: Jugar ===== -->
       <section class="page active" id="page-play">
         <div class="topbar">
-          <div class="chip chip-live"><span class="pulse"></span>INSCRIPCIONES ABIERTAS</div>
+          <div class="announce" id="announce" hidden>
+            <span class="announce-tag" id="announce-tag">AVISO</span>
+            <span class="announce-text" id="announce-text"></span>
+            <button class="announce-x" id="announce-x" aria-label="Cerrar aviso">✕</button>
+          </div>
           <button class="ghost-btn" data-open="game">Mis archivos</button>
         </div>
 
@@ -63,7 +96,7 @@
           </div>
 
           <div class="launch-card">
-            <div class="news" id="news"></div>
+            <div class="launch-info">
 
             <div class="install">
               <img src="../assets/logo.png" alt="" />
@@ -89,6 +122,7 @@
                 <span id="ljj-status" class="ljj-status">Sin sesión</span>
                 <button id="ljj-open" class="link-btn">Iniciar sesión</button>
               </div>
+            </div>
             </div>
 
             <button class="play-btn" id="play-btn">
@@ -144,6 +178,17 @@
         </div>
       </section>
 
+      <!-- ===== Página: Creadores ===== -->
+      <section class="page" id="page-creators">
+        <div class="page-head">
+          <div>
+            <h2>CREADORES</h2>
+            <p>Quienes juegan el Dedsafio 4. Entra a su canal para ver el evento desde sus ojos.</p>
+          </div>
+        </div>
+        <div class="creator-grid" id="creator-grid"></div>
+      </section>
+
       <!-- ===== Página: Ajustes ===== -->
       <section class="page" id="page-settings">
         <div class="page-head">
@@ -182,6 +227,16 @@
               <p class="muted" id="ljj-settings-text"></p>
               <button class="block-btn" id="ljj-logout">Cerrar sesión de LJJ Accounts</button>
             </div>
+          </div>
+          <div class="card wide">
+            <h3>Si algo falla</h3>
+            <div class="quick">
+              <button class="block-btn" id="btn-repair">Reparar instalación</button>
+              <button class="block-btn" id="btn-syscheck">Revisar mi equipo</button>
+              <button class="block-btn" id="btn-report">Reportar un problema</button>
+            </div>
+            <p class="muted">Reparar borra lo descargado de Minecraft y lo vuelve a bajar al darle a JUGAR. No toca tus mundos, capturas ni ajustes.</p>
+            <div class="sys-result" id="sys-result" hidden></div>
           </div>
           <div class="card wide">
             <h3>Argumentos de Java <span class="muted">(avanzado)</span></h3>
@@ -253,6 +308,27 @@
         <button type="submit" class="apply-btn" id="ljj-submit">ENTRAR</button>
       </form>
       <p class="muted small">Tu contraseña se guarda cifrada. Si cambias de internet, vuelve a iniciar sesión y listo.</p>
+    </div>
+  </div>
+
+  <!-- Reportar un problema -->
+  <div class="modal" id="report-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="report-title">
+      <div class="modal-head">
+        <div>
+          <span class="ljj-badge">REPORTE</span>
+          <h2 id="report-title">Reportar un problema</h2>
+          <p id="report-sub" class="muted">Se manda el registro del juego y los datos de tu equipo a LJJ Studios para ver qué pasó.</p>
+        </div>
+        <button class="modal-x" id="report-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="form-field">
+        <label for="report-note">¿Qué pasó?</label>
+        <textarea id="report-note" maxlength="1000" placeholder="Ej: se cerró al cargar el mundo"></textarea>
+      </div>
+      <div class="form-error" id="report-error" role="alert"></div>
+      <button class="apply-btn" id="report-send">ENVIAR REPORTE</button>
+      <button class="link-btn center" id="report-copy">Copiar el reporte en vez de enviarlo</button>
     </div>
   </div>
 

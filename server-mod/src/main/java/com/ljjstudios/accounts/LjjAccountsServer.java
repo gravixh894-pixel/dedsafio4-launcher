@@ -54,6 +54,7 @@ public class LjjAccountsServer implements DedicatedServerModInitializer {
         public String kickWrongIp = "Este nombre está protegido por LJJ Accounts.\nAbre el launcher del Dedsafio 4, inicia sesión y vuelve a entrar.";
         public String kickNoAccount = "Necesitas una cuenta LJJ para entrar.\nCréala en el launcher del Dedsafio 4.";
         public String kickServiceDown = "No se pudo comprobar tu cuenta LJJ.\nIntenta de nuevo en un minuto.";
+        public String kickNotWhitelisted = "No estás en la lista de jugadores del Dedsafio 4.\nSi crees que es un error, avisa a LJJ Studios.";
     }
 
     @Override
@@ -90,7 +91,11 @@ public class LjjAccountsServer implements DedicatedServerModInitializer {
                 JsonObject body = GSON.fromJson(res.body(), JsonObject.class);
                 boolean registered = body.has("registered") && body.get("registered").getAsBoolean();
                 boolean allowed = body.has("allowed") && body.get("allowed").getAsBoolean();
-                if (registered && !allowed) {
+                boolean whitelisted = !body.has("whitelisted") || body.get("whitelisted").getAsBoolean();
+                if (!whitelisted) {
+                    LOG.info("{} no está en la lista blanca del panel", name);
+                    kick = config.kickNotWhitelisted;
+                } else if (registered && !allowed) {
                     LOG.info("{} entró desde {} pero no coincide con su IP de LJJ Accounts", name, ip);
                     kick = config.kickWrongIp;
                 } else if (!registered && config.requireAccount) {

@@ -22,5 +22,13 @@ contextBridge.exposeInMainWorld('launcher', {
   startUpdate: () => ipcRenderer.invoke('update:start'),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   onUpdate: (cb) => ipcRenderer.on('update', (_e, u) => cb(u)),
+  remoteConfig: () => ipcRenderer.invoke('remote:config'),
+  pingServer: () => ipcRenderer.invoke('server:ping'),
+  openExternal: (url) => ipcRenderer.invoke('open:external', url),
+  openAdmin: () => ipcRenderer.invoke('admin:open'),
+  checkSystem: () => ipcRenderer.invoke('system:check'),
+  repair: () => ipcRenderer.invoke('game:repair'),
+  sendReport: (note) => ipcRenderer.invoke('report:send', note),
+  copyReport: (note) => ipcRenderer.invoke('report:copy', note),
   onClosed: (cb) => ipcRenderer.on('game:closed', (_e, code) => cb(code)),
 });

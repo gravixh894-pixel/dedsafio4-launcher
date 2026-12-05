@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -11,6 +11,9 @@ const { setupUpdater } = require('./lib/updater');
 const { loginMicrosoft, getAuthorization, getMinecraftToken } = require('./lib/auth');
 const skins = require('./lib/skins');
 const { createAccountsClient, seal: sealLjj, unseal: unsealLjj } = require('./lib/accounts');
+const { pingServer } = require('./lib/serverping');
+const remote = require('./lib/remote');
+const { checkSystem } = require('./lib/system');
 
 const isMac = process.platform === 'darwin';
 const GAME_DIR = path.join(app.getPath('appData'), config.gameFolderName);
@@ -102,7 +105,13 @@ function createWindow() {
   });
 }
 
+// Últimas líneas del juego, para los reportes de error.
+const gameLog = [];
 function send(channel, payload) {
+  if (channel === 'log') {
+    gameLog.push(...String(payload).trimEnd().split('\n'));
+    if (gameLog.length > 1500) gameLog.splice(0, gameLog.length - 1500);
+  }
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 const report = (p) => send('status', p);
@@ -201,6 +210,114 @@ async function ensureLjjSession(settings) {
   }
 }
 
+// ---------- Config remota (se edita desde el panel admin) ----------
+const REMOTE_CACHE = path.join(app.getPath('userData'), 'remote-config.json');
+let remoteConfig = null;
+function readRemoteCache() {
+  try { return JSON.parse(fs.readFileSync(REMOTE_CACHE, 'utf8')); } catch { return null; }
+}
+async function fetchRemoteConfig() {
+  if (!config.accountsUrl) return null;
+  try {
+    remoteConfig = await remote.call(config.accountsUrl, 'v1/launcher-config');
+    fs.writeFileSync(REMOTE_CACHE, JSON.stringify(remoteConfig));
+  } catch {
+    remoteConfig = remoteConfig || readRemoteCache(); // sin internet: lo último que se vio
+  }
+  return remoteConfig;
+}
+// La IP del panel manda; si está vacía se usa la de config/launcher.json.
+const serverAddress = () => (remoteConfig && remoteConfig.server && remoteConfig.server.address) || config.serverAddress || '';
+
+ipcMain.handle('remote:config', async () => {
+  const cfg = await fetchRemoteConfig();
+  return { config: cfg, serverAddress: serverAddress() };
+});
+
+ipcMain.handle('server:ping', async () => {
+  const address = serverAddress();
+  if (!address) return { configured: false };
+  try { return { configured: true, address, ...(await pingServer(address)) }; }
+  catch (err) { return { configured: true, address, online: false, error: err.message }; }
+});
+
+ipcMain.handle('open:external', (_e, url) => {
+  if (typeof url === 'string' && /^https:\/\/[^\s]+$/i.test(url)) return shell.openExternal(url);
+});
+
+ipcMain.handle('admin:open', () => {
+  if (config.accountsUrl) return shell.openExternal(config.accountsUrl.replace(/\/+$/, '') + '/admin');
+});
+
+ipcMain.handle('system:check', () => checkSystem());
+
+// Borra lo descargado de Minecraft y Fabric (no toca mundos, capturas ni
+// ajustes). Al darle a JUGAR se vuelve a descargar limpio.
+ipcMain.handle('game:repair', async () => {
+  if (running) throw new Error('Cierra Minecraft antes de reparar.');
+  const targets = ['versions', 'libraries', path.join('assets', 'indexes'), 'natives', '.sin-mods'];
+  for (const t of targets) {
+    fs.rmSync(path.join(GAME_DIR, t), { recursive: true, force: true, maxRetries: 3 });
+  }
+  return true;
+});
+
+function readTail(file, max) {
+  try {
+    const stat = fs.statSync(file);
+    const fd = fs.openSync(file, 'r');
+    const len = Math.min(stat.size, max);
+    const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, stat.size - len);
+    fs.closeSync(fd);
+    return buf.toString('utf8');
+  } catch { return ''; }
+}
+async function buildReport(note) {
+  const sys = await checkSystem();
+  const s = loadSettings();
+  const crashDir = path.join(GAME_DIR, 'crash-reports');
+  let crash = '';
+  try {
+    const last = fs.readdirSync(crashDir).filter((f) => f.endsWith('.txt'))
+      .map((f) => ({ f, t: fs.statSync(path.join(crashDir, f)).mtimeMs })).sort((a, b) => b.t - a.t)[0];
+    if (last && Date.now() - last.t < 6 * 3600e3) crash = readTail(path.join(crashDir, last.f), 40000);
+  } catch { /* sin crash reports */ }
+  const system = [
+    `Sistema: ${sys.os}`, `CPU: ${sys.cpu}`, `Gráfica: ${sys.gpu}`,
+    `RAM: ${sys.ramGb} GB (libre ${sys.freeGb} GB) · asignada al juego ${s.ramGb} GB`,
+    `Ventana: ${s.fullscreen ? 'pantalla completa' : `${s.width}x${s.height}`} · Cuenta: ${(s.account || {}).type}`,
+  ].join('\n');
+  const log = [
+    crash && '== CRASH REPORT ==\n' + crash,
+    '== LATEST.LOG ==\n' + (readTail(path.join(GAME_DIR, 'logs', 'latest.log'), 50000) || '(vacío)'),
+    '== LAUNCHER ==\n' + gameLog.slice(-400).join('\n'),
+  ].filter(Boolean).join('\n\n');
+  const username = (s.ljj && s.ljj.username) || (s.account || {}).name || '';
+  return { username, version: app.getVersion(), note: String(note || '').slice(0, 1000), system, log };
+}
+
+ipcMain.handle('report:send', async (_e, note) => {
+  if (!config.accountsUrl) throw new Error('Los reportes no están configurados en este launcher.');
+  const r = await remote.call(config.accountsUrl, 'v1/report', { method: 'POST', body: await buildReport(note), timeout: 20000 });
+  return r.id;
+});
+ipcMain.handle('report:copy', async (_e, note) => {
+  const r = await buildReport(note);
+  clipboard.writeText(`Reporte Dedsafio 4 · ${r.username} · launcher ${r.version}\n${r.note}\n\n${r.system}\n\n${r.log}`);
+  return true;
+});
+
+// Opciones del juego que pone el organizador desde el panel. Solo se escriben
+// si el jugador nunca ha abierto el juego (no existe options.txt).
+function applyPresetOptions() {
+  const text = remoteConfig && remoteConfig.options;
+  const file = path.join(GAME_DIR, 'options.txt');
+  if (!text || fs.existsSync(file)) return;
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => /^[A-Za-z0-9_.]+:.*/.test(l));
+  if (lines.length) fs.writeFileSync(file, lines.join('\n') + '\n');
+}
+
 // ---------- Skins ----------
 ipcMain.handle('skins:list', () => ({ skins: library.list(), current: loadSettings().skinId }));
 
@@ -281,6 +398,9 @@ ipcMain.handle('game:launch', async () => {
     const { user, refreshed } = await getAuthorization(settings.account);
     saveSettings({ account: refreshed });
 
+    await fetchRemoteConfig();
+    try { applyPresetOptions(); } catch (err) { send('log', `[Opciones] ${err.message}`); }
+
     const javaPath = await ensureJava(path.join(GAME_DIR, 'runtime'), report);
     const custom = await ensureFabric(GAME_DIR, config.minecraftVersion, config.fabricLoader, report);
 
@@ -316,8 +436,8 @@ ipcMain.handle('game:launch', async () => {
       ],
       overrides: { maxSockets: 8 },
     };
-    if (settings.autoJoin && config.serverAddress) {
-      opts.quickPlay = { type: 'multiplayer', identifier: config.serverAddress };
+    if (settings.autoJoin && serverAddress()) {
+      opts.quickPlay = { type: 'multiplayer', identifier: serverAddress() };
     }
 
     launcher.on('progress', (e) => {

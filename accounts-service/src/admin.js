@@ -57,10 +57,29 @@ export const ADMIN_HTML = `<!DOCTYPE html>
   .modal .card { width: 420px; max-width: 100%; padding: 22px; display: flex; flex-direction: column; gap: 12px; }
   .modal h2 { font-size: 20px; }
   .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }
-  #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #15151a; border: 1px solid var(--line-hi); border-left: 3px solid var(--gold); padding: 11px 16px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast { position: fixed; left: 50%; top: 20px; z-index: 40; transform: translateX(-50%); background: #15151a; border: 1px solid var(--line-hi); border-left: 3px solid var(--gold); padding: 11px 16px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   #toast.show { opacity: 1; }
   #toast.error { border-left-color: var(--bad); }
-  @media (max-width: 700px) { .stats { grid-template-columns: 1fr; } .top { flex-direction: column; align-items: flex-start; } }
+  .tabs { display: flex; gap: 4px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+  .tabs button { padding: 10px 16px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 600; }
+  .tabs button.on { color: var(--text); border-bottom-color: var(--gold); }
+  .tab[hidden] { display: none; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+  .sect { padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+  .sect h3 { font-size: 15px; }
+  .sect .help { color: var(--muted); font-size: 13px; }
+  .lbl { font-size: 12px; color: var(--muted); margin-bottom: -4px; }
+  textarea, select, input[type=datetime-local], input[type=url] { width: 100%; background: var(--field); border: 1px solid var(--line-hi); border-radius: 6px; padding: 10px 12px; outline: none; font: inherit; color: inherit; }
+  textarea { min-height: 110px; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  textarea:focus, select:focus { border-color: var(--gold); }
+  .check { display: flex; align-items: center; gap: 8px; }
+  input[type=checkbox] { accent-color: var(--gold); width: 16px; height: 16px; }
+  .grid2 > div > .lbl { margin-bottom: 6px; }
+  .savebar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 14px 0; background: linear-gradient(transparent, var(--bg) 40%); }
+  .span2 { grid-column: span 2; }
+  pre.log { white-space: pre-wrap; word-break: break-all; max-height: 60vh; overflow: auto; background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 12px; font-size: 12px; }
+  .modal .card.wide { width: 900px; }
+  @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } .span2 { grid-column: auto; } .stats { grid-template-columns: 1fr; } .top { flex-direction: column; align-items: flex-start; } }
 </style>
 </head>
 <body>
@@ -75,9 +94,15 @@ export const ADMIN_HTML = `<!DOCTYPE html>
 
 <div id="app" class="wrap" hidden>
   <div class="top">
-    <div><span class="badge">LJJ ACCOUNTS</span><h1>Cuentas del Dedsafio 4</h1></div>
+    <div><span class="badge">LJJ ACCOUNTS</span><h1>Panel del Dedsafio 4</h1></div>
     <button class="btn" id="exit">Salir del panel</button>
   </div>
+  <nav class="tabs">
+    <button data-tab="accounts" class="on">Cuentas</button>
+    <button data-tab="launcher">Launcher</button>
+    <button data-tab="reports">Reportes</button>
+  </nav>
+  <section class="tab" id="tab-accounts">
   <div class="stats">
     <div class="card stat"><div class="n" id="s-total">0</div><div class="l">Cuentas</div></div>
     <div class="card stat"><div class="n" id="s-active">0</div><div class="l">Jugaron en los últimos 7 días</div></div>
@@ -97,6 +122,97 @@ export const ADMIN_HTML = `<!DOCTYPE html>
   <div class="pager">
     <span id="count"></span>
     <span><button class="btn" id="prev">Anterior</button> <button class="btn" id="next">Siguiente</button></span>
+  </div>
+  </section>
+
+  <section class="tab" id="tab-launcher" hidden>
+    <p class="sub" style="margin-bottom:14px">Lo que cambies aquí les llega a todos los launchers en unos 3 minutos (o al instante si le dan a ↻), sin sacar actualización.</p>
+    <div class="grid2">
+      <div class="card sect">
+        <h3>Evento</h3>
+        <div class="lbl">Texto del chip (antes de empezar)</div>
+        <input type="text" id="c-event-label" maxlength="40" placeholder="INSCRIPCIONES ABIERTAS">
+        <div class="lbl">Fecha y hora de inicio (hora de tu computador)</div>
+        <input type="datetime-local" id="c-event-start">
+        <div class="help">Con fecha, la barra muestra la cuenta regresiva y al llegar a cero cambia a "EN CURSO". Déjala vacía para mostrar solo el texto.</div>
+      </div>
+      <div class="card sect">
+        <h3>Servidor</h3>
+        <div class="lbl">IP o dirección del servidor</div>
+        <input type="text" id="c-server" maxlength="120" placeholder="play.tuservidor.com o 123.45.67.89:25565">
+        <div class="help">El launcher muestra si está encendido, cuántos jugadores hay y el ping, y entra directo ahí al darle a JUGAR.</div>
+      </div>
+      <div class="card sect">
+        <h3>Directo</h3>
+        <label class="check"><input type="checkbox" id="c-live-on"> Estamos en vivo ahora</label>
+        <div class="lbl">Enlace del directo</div>
+        <input type="url" id="c-live-url" placeholder="https://kick.com/...">
+        <div class="lbl">Texto del botón</div>
+        <input type="text" id="c-live-label" maxlength="24" placeholder="EN VIVO">
+      </div>
+      <div class="card sect">
+        <h3>Anuncio</h3>
+        <textarea id="c-ann-text" maxlength="280" style="min-height:70px;font-family:inherit;font-size:14px" placeholder="Ej: El servidor abre hoy a las 6 pm. Actualicen el launcher."></textarea>
+        <div class="lbl">Tipo</div>
+        <select id="c-ann-level"><option value="info">Normal</option><option value="warn">Aviso (amarillo)</option><option value="hot">Importante (rojo)</option></select>
+        <div class="help">Sale arriba en el launcher. Cada jugador puede cerrarlo; si cambias el texto le vuelve a salir. Déjalo vacío para no mostrar nada.</div>
+      </div>
+      <div class="card sect span2">
+        <h3>Redes</h3>
+        <div class="grid2">
+          <div><div class="lbl">Discord</div><input type="url" id="c-l-discord" placeholder="https://discord.gg/..."></div>
+          <div><div class="lbl">YouTube</div><input type="url" id="c-l-youtube" placeholder="https://youtube.com/@..."></div>
+          <div><div class="lbl">TikTok</div><input type="url" id="c-l-tiktok" placeholder="https://tiktok.com/@..."></div>
+          <div><div class="lbl">Kick</div><input type="url" id="c-l-kick" placeholder="https://kick.com/..."></div>
+          <div><div class="lbl">Twitch</div><input type="url" id="c-l-twitch" placeholder="https://twitch.tv/..."></div>
+          <div><div class="lbl">Instagram</div><input type="url" id="c-l-instagram" placeholder="https://instagram.com/..."></div>
+          <div><div class="lbl">X</div><input type="url" id="c-l-x" placeholder="https://x.com/..."></div>
+        </div>
+        <div class="help">Solo aparecen los que llenes.</div>
+      </div>
+      <div class="card sect span2">
+        <h3>Creadores</h3>
+        <textarea id="c-creators" placeholder="Nombre de Minecraft | Rol o descripción | https://enlace-a-su-canal"></textarea>
+        <div class="help">Uno por línea: nombre de Minecraft, rol y enlace separados por |. El rol y el enlace son opcionales. Salen en la pestaña CREADORES con su cabeza de Minecraft.</div>
+      </div>
+      <div class="card sect">
+        <h3>Lista blanca</h3>
+        <label class="check"><input type="checkbox" id="c-wl-on"> Solo pueden entrar los de esta lista</label>
+        <textarea id="c-wl-names" placeholder="Un nombre por línea"></textarea>
+        <div class="help">La revisa el mod del servidor. Sirve para premium y no premium.</div>
+      </div>
+      <div class="card sect">
+        <h3>Organizadores</h3>
+        <textarea id="c-admins" placeholder="Un nombre por línea"></textarea>
+        <div class="help">A estos jugadores les aparece el engranaje del panel en la barra del launcher. La clave del panel se sigue pidiendo igual.</div>
+      </div>
+      <div class="card sect span2">
+        <h3>Opciones del juego predefinidas</h3>
+        <textarea id="c-options" style="min-height:160px" placeholder="lang:es_es&#10;renderDistance:10&#10;guiScale:3"></textarea>
+        <div class="help">Formato de options.txt de Minecraft. Se aplica solo la primera vez que alguien abre el juego, así que no les borra lo que ellos cambien después.</div>
+      </div>
+    </div>
+    <div class="savebar"><span class="sub" id="c-status"></span><button class="btn" id="c-reload">Descartar cambios</button><button class="btn gold" id="c-save">GUARDAR</button></div>
+  </section>
+
+  <section class="tab" id="tab-reports" hidden>
+    <div class="bar"><p class="sub" style="flex:1">Errores que mandaron los jugadores desde el launcher. Se guardan los últimos 300.</p><button class="btn" id="r-reload">Actualizar</button></div>
+    <div class="card table-box">
+      <table>
+        <thead><tr><th>JUGADOR</th><th>QUÉ PASÓ</th><th>VERSIÓN</th><th>CUÁNDO</th><th></th></tr></thead>
+        <tbody id="r-rows"></tbody>
+      </table>
+      <div class="empty" id="r-empty" hidden>No hay reportes. Buena señal.</div>
+    </div>
+  </section>
+</div>
+
+<div class="modal" id="rmodal" hidden>
+  <div class="card wide">
+    <h2 id="r-title"></h2>
+    <p class="sub" id="r-meta"></p>
+    <pre class="log" id="r-log"></pre>
+    <div class="row"><button class="btn" id="r-copy">Copiar</button><button class="btn danger" id="r-del">Borrar</button><button class="btn gold" id="r-close">Cerrar</button></div>
   </div>
 </div>
 
@@ -228,6 +344,99 @@ export const ADMIN_HTML = `<!DOCTYPE html>
   $('reload').addEventListener('click', load);
   $('prev').addEventListener('click', () => { if (page > 1) { page--; load(); } });
   $('next').addEventListener('click', () => { if (page < pages) { page++; load(); } });
+
+  // ---------- Pestañas ----------
+  let tab = 'accounts';
+  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== 'tab-' + tab; });
+    if (tab === 'launcher') loadConfig();
+    if (tab === 'reports') loadReports();
+  }));
+
+  // ---------- Launcher ----------
+  const LINKS = ['discord', 'youtube', 'tiktok', 'kick', 'twitch', 'instagram', 'x'];
+  const lines = (v) => v.split(/\\r?\\n/).map((x) => x.trim()).filter(Boolean);
+  function toLocalInput(iso) {
+    if (!iso) return '';
+    const d = new Date(iso); const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function fillConfig(c) {
+    $('c-event-label').value = c.event.label; $('c-event-start').value = toLocalInput(c.event.start);
+    $('c-server').value = c.server.address;
+    $('c-live-on').checked = c.live.on; $('c-live-url').value = c.live.url; $('c-live-label').value = c.live.label;
+    $('c-ann-text').value = c.announcement.text; $('c-ann-level').value = c.announcement.level;
+    LINKS.forEach((k) => { $('c-l-' + k).value = c.links[k] || ''; });
+    $('c-creators').value = c.creators.map((x) => [x.name, x.role, x.url].filter((v, i) => v || i === 0).join(' | ')).join('\\n');
+    $('c-wl-on').checked = c.whitelist.enabled; $('c-wl-names').value = c.whitelist.names.join('\\n');
+    $('c-admins').value = c.admins.join('\\n');
+    $('c-options').value = c.options;
+    $('c-status').textContent = '';
+  }
+  let lastAnn = '';
+  async function loadConfig() {
+    try { const d = await api('/v1/admin/config'); lastAnn = d.config.announcement.text; fillConfig(d.config); } catch (e) { toast(e.message, true); }
+  }
+  $('c-reload').addEventListener('click', loadConfig);
+  $('c-save').addEventListener('click', async () => {
+    const start = $('c-event-start').value;
+    const links = {}; LINKS.forEach((k) => { links[k] = $('c-l-' + k).value.trim(); });
+    const annText = $('c-ann-text').value.trim();
+    const config = {
+      event: { label: $('c-event-label').value, start: start ? new Date(start).toISOString() : '' },
+      server: { address: $('c-server').value.trim() },
+      live: { on: $('c-live-on').checked, url: $('c-live-url').value.trim(), label: $('c-live-label').value },
+      announcement: { text: annText, level: $('c-ann-level').value, id: annText ? (annText === lastAnn ? undefined : String(Date.now())) : '' },
+      links,
+      creators: lines($('c-creators').value).map((l) => { const [name, role, url] = l.split('|').map((x) => (x || '').trim()); return { name, role, url }; }),
+      whitelist: { enabled: $('c-wl-on').checked, names: lines($('c-wl-names').value) },
+      admins: lines($('c-admins').value),
+      options: $('c-options').value,
+    };
+    try {
+      const cur = await api('/v1/admin/config');
+      if (config.announcement.id === undefined) config.announcement.id = cur.config.announcement.id || String(Date.now());
+      const d = await api('/v1/admin/config', { method: 'POST', body: JSON.stringify({ config }) });
+      lastAnn = d.config.announcement.text; fillConfig(d.config);
+      const dropped = config.creators.length - d.config.creators.length;
+      $('c-status').textContent = 'Guardado.' + (dropped > 0 ? ' Se ignoraron ' + dropped + ' creador(es) con nombre no válido.' : '');
+      toast('Guardado. Les llega a los launchers en unos 3 minutos.');
+    } catch (e) { toast(e.message, true); }
+  });
+
+  // ---------- Reportes ----------
+  let openReport = null;
+  async function loadReports() {
+    try {
+      const d = await api('/v1/admin/reports'); now = d.now;
+      const rows = $('r-rows'); rows.textContent = '';
+      for (const r of d.reports) {
+        const tr = document.createElement('tr');
+        tr.append(cell(r.username || '—', 'name'), cell(r.note || 'Sin descripción'), cell(r.version || '—', 'mono'), cell(ago(r.created_at), 'when'));
+        const td = document.createElement('td'); td.append(btn('Ver', () => showReport(r.id))); tr.append(td); rows.append(tr);
+      }
+      $('r-empty').hidden = d.reports.length > 0;
+    } catch (e) { toast(e.message, true); }
+  }
+  async function showReport(id) {
+    try {
+      const { report: r } = await api('/v1/admin/reports/' + id); openReport = r;
+      $('r-title').textContent = 'Reporte de ' + (r.username || 'jugador sin nombre');
+      $('r-meta').textContent = [r.note || 'Sin descripción', 'Launcher ' + (r.version || '?'), new Date(r.created_at).toLocaleString('es-CO'), 'IP ' + (r.ip || '?')].join(' · ');
+      $('r-log').textContent = (r.system ? '== EQUIPO ==\\n' + r.system + '\\n\\n' : '') + '== LOG ==\\n' + (r.log || '(vacío)');
+      $('rmodal').hidden = false;
+    } catch (e) { toast(e.message, true); }
+  }
+  $('r-close').addEventListener('click', () => { $('rmodal').hidden = true; });
+  $('r-copy').addEventListener('click', () => { navigator.clipboard.writeText($('r-log').textContent).then(() => toast('Copiado.')); });
+  $('r-del').addEventListener('click', async () => {
+    if (!openReport) return;
+    try { await api('/v1/admin/reports/' + openReport.id + '/delete', { method: 'POST', body: '{}' }); $('rmodal').hidden = true; toast('Reporte borrado.'); loadReports(); }
+    catch (e) { toast(e.message, true); }
+  });
+  $('r-reload').addEventListener('click', loadReports);
 
   if (key) show(); else $('key').focus();
 })();

@@ -72,6 +72,7 @@ function renderAccount() {
   $('#btn-logout').style.display = ms ? '' : 'none';
   renderLjj();
   validateName();
+  if (community.cfg) renderAdminBtn();
 }
 function validateName() {
   const acc = state.settings.account || {};
@@ -251,7 +252,7 @@ function renderSettings(info) {
   $('#res-h').value = s.height;
   $('#fullscreen').checked = s.fullscreen;
   $('#autojoin').checked = s.autoJoin;
-  $('#autojoin').disabled = !state.config.serverAddress;
+  $('#autojoin').disabled = !(state.serverAddress || state.config.serverAddress);
   $('#close-on-launch').checked = s.closeOnLaunch;
   $('#jvm-args').value = s.jvmArgs;
   $('#game-dir').textContent = info.gameDir;
@@ -508,6 +509,9 @@ api.onClosed((code) => {
   $('#play-label').textContent = 'JUGAR';
   syncVideo();
   setStatus(code === 0 ? 'Partida terminada. ¿Otra ronda?' : `Minecraft se cerró con código ${code}. Mira el registro en Ajustes.`, null);
+  if (code !== 0 && code !== null) {
+    openReport(`Minecraft se cerró de golpe (código ${code}). Si nos mandas el reporte, vemos qué pasó.`);
+  }
 });
 const logLines = [];
 api.onLog((m) => {
@@ -576,15 +580,278 @@ function startNews(items) {
   if (items.length > 1) setInterval(show, 7000);
 }
 
-// ---------- Video de fondo ----------
-// Se pausa mientras se juega o si la ventana está oculta, para no gastar GPU.
-const video = document.getElementById('bg-video');
-function syncVideo() {
-  if (!video) return;
-  if (document.hidden || state.busy) video.pause();
-  else video.play().catch(() => {});
+// ---------- Comunidad: config que llega del panel admin ----------
+// Fecha del evento, directo, redes, creadores, anuncio, IP del servidor y
+// organizadores. Se vuelve a pedir cada minuto.
+const community = { cfg: null, countdown: 0 };
+const LINK_NAMES = { discord: 'Discord', youtube: 'YouTube', tiktok: 'TikTok', kick: 'Kick', twitch: 'Twitch', instagram: 'Instagram', x: 'X' };
+
+async function loadCommunity() {
+  try {
+    const r = await api.remoteConfig();
+    state.serverAddress = r.serverAddress;
+    $('#autojoin').disabled = !r.serverAddress;
+    if (r.config) { community.cfg = r.config; renderCommunity(); }
+  } catch { /* sin conexión */ }
+  pingServer();
 }
-document.addEventListener('visibilitychange', syncVideo);
+
+function renderCommunity() {
+  const c = community.cfg;
+  // Evento
+  renderCountdown();
+  clearInterval(community.countdown);
+  if (c.event && c.event.start) community.countdown = setInterval(renderCountdown, 1000);
+  // Directo
+  const live = c.live || {};
+  $('#live-btn').hidden = !(live.on && live.url);
+  $('#live-label').textContent = live.label || 'EN VIVO';
+  // Redes
+  const links = Object.entries(c.links || {}).filter(([, url]) => url);
+  $('#socials').hidden = !links.length;
+  $('#social-discord').hidden = !(c.links && c.links.discord);
+  const others = links.filter(([k]) => k !== 'discord');
+  $('#social-more').hidden = !others.length;
+  const menu = $('#social-menu');
+  menu.textContent = '';
+  for (const [k, url] of (c.links.discord ? links : others)) {
+    const b = document.createElement('button');
+    b.textContent = LINK_NAMES[k] || k;
+    b.addEventListener('click', () => { menu.hidden = true; api.openExternal(url); });
+    menu.appendChild(b);
+  }
+  // Creadores
+  renderCreators(c.creators || []);
+  // Anuncio
+  renderAnnouncement(c.announcement || {});
+  // Organizadores
+  renderAdminBtn();
+  syncInfobar();
+}
+// La franja solo aparece si tiene algo que mostrar.
+function syncInfobar() {
+  const any = ['#server-pill', '#event-chip', '#live-btn', '#socials'].some((id) => !$(id).hidden);
+  $('#infobar').hidden = !any;
+  document.body.classList.toggle('has-infobar', any);
+  window.dispatchEvent(new Event('resize'));
+}
+
+function fmtCountdown(ms) {
+  const t = Math.floor(ms / 1000), d = Math.floor(t / 86400), h = Math.floor((t % 86400) / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  const p = (n) => String(n).padStart(2, '0');
+  return (d ? `${d}d ` : '') + `${p(h)}:${p(m)}:${p(sec)}`;
+}
+function renderCountdown() {
+  const c = community.cfg;
+  const ev = (c && c.event) || {};
+  const chip = $('#event-chip');
+  chip.hidden = !(ev.label || ev.start);
+  if (chip.hidden) return;
+  const start = ev.start ? Date.parse(ev.start) : 0;
+  if (start && start > Date.now()) {
+    chip.classList.remove('live');
+    $('#event-label').textContent = 'EMPIEZA EN';
+    $('#event-time').textContent = fmtCountdown(start - Date.now());
+    chip.title = `${ev.label} · ${new Date(start).toLocaleString('es-CO', { dateStyle: 'full', timeStyle: 'short' })}`;
+  } else if (start) {
+    chip.classList.add('live');
+    $('#event-label').textContent = 'DEDSAFIO 4';
+    $('#event-time').textContent = 'EN CURSO';
+    chip.title = '';
+    clearInterval(community.countdown);
+  } else {
+    chip.classList.remove('live');
+    $('#event-label').textContent = ev.label;
+    $('#event-time').textContent = '';
+  }
+}
+
+function renderCreators(list) {
+  $('#nav-creators').hidden = !list.length;
+  const grid = $('#creator-grid');
+  grid.textContent = '';
+  for (const cr of list) {
+    const card = document.createElement('button');
+    card.className = 'creator' + (cr.url ? '' : ' nolink');
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = headUrl(cr.name);
+    img.addEventListener('error', () => { img.src = DEFAULT_HEAD; });
+    const box = document.createElement('div');
+    const name = document.createElement('div'); name.className = 'creator-name'; name.textContent = cr.name;
+    box.appendChild(name);
+    if (cr.role) { const r = document.createElement('div'); r.className = 'creator-role'; r.textContent = cr.role; box.appendChild(r); }
+    if (cr.url) {
+      const go = document.createElement('div'); go.className = 'creator-go'; go.textContent = 'VER SU CANAL →'; box.appendChild(go);
+      card.addEventListener('click', () => api.openExternal(cr.url));
+    }
+    card.append(img, box);
+    grid.appendChild(card);
+  }
+}
+
+function renderAnnouncement(a) {
+  const box = $('#announce');
+  let dismissed = '';
+  try { dismissed = localStorage.getItem('announce-dismissed') || ''; } catch { /* sin almacenamiento */ }
+  box.hidden = !a.text || dismissed === a.id;
+  if (box.hidden) return;
+  box.className = 'announce ' + (a.level || 'info');
+  $('#announce-tag').textContent = a.level === 'hot' ? 'IMPORTANTE' : a.level === 'warn' ? 'ATENCIÓN' : 'AVISO';
+  $('#announce-text').textContent = a.text;
+  box.dataset.id = a.id;
+}
+$('#announce-x').addEventListener('click', () => {
+  try { localStorage.setItem('announce-dismissed', $('#announce').dataset.id || ''); } catch { /* nada */ }
+  $('#announce').hidden = true;
+});
+
+function renderAdminBtn() {
+  const admins = ((community.cfg && community.cfg.admins) || []).map((n) => n.toLowerCase());
+  const acc = state.settings.account || {};
+  const me = [acc.name, state.settings.ljj && state.settings.ljj.username].filter(Boolean).map((n) => n.toLowerCase());
+  $('#admin-btn').hidden = !(ljjEnabled() && me.some((n) => admins.includes(n)));
+}
+
+async function pingServer() {
+  const pill = $('#server-pill');
+  try {
+    const r = await api.pingServer();
+    if (!r.configured) { pill.hidden = true; syncInfobar(); return; }
+    pill.hidden = false;
+    pill.classList.toggle('on', !!r.online);
+    pill.classList.toggle('off', !r.online);
+    if (r.online) {
+      $('#server-text').innerHTML = '';
+      const t = document.createElement('span'); t.textContent = `EN LÍNEA ${r.players}/${r.max}`;
+      const ms = document.createElement('span'); ms.className = 'ms'; ms.textContent = ` · ${r.ping} MS`;
+      $('#server-text').append(t, ms);
+      pill.title = `${r.address}${r.motd ? ' · ' + r.motd : ''}${r.version ? ' · ' + r.version : ''}`;
+    } else {
+      $('#server-text').textContent = 'SERVIDOR APAGADO';
+      pill.title = `${r.address} · ${r.error || 'No responde'}`;
+    }
+    syncInfobar();
+  } catch { pill.hidden = true; syncInfobar(); }
+}
+$('#server-pill').addEventListener('click', () => { $('#server-text').textContent = 'REVISANDO…'; pingServer(); });
+
+$('#live-btn').addEventListener('click', () => { const l = community.cfg && community.cfg.live; if (l && l.url) api.openExternal(l.url); });
+$('#social-discord').addEventListener('click', () => { const u = community.cfg && community.cfg.links.discord; if (u) api.openExternal(u); });
+$('#social-more').addEventListener('click', (e) => { e.stopPropagation(); $('#social-menu').hidden = !$('#social-menu').hidden; });
+document.addEventListener('click', (e) => { if (!e.target.closest('.socials')) $('#social-menu').hidden = true; });
+$('#admin-btn').addEventListener('click', () => api.openAdmin());
+
+// ---------- Si algo falla ----------
+$('#btn-repair').addEventListener('click', async () => {
+  if (state.busy) { toast('Cierra Minecraft antes de reparar.', 'error'); return; }
+  const btn = $('#btn-repair');
+  btn.disabled = true; btn.textContent = 'Reparando…';
+  try {
+    await api.repair();
+    toast('Listo. Al darle a JUGAR se descarga todo de nuevo.');
+    setStatus('Instalación reparada. Dale a JUGAR para volver a descargar.', null);
+  } catch (err) { toast(cleanError(err), 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Reparar instalación'; }
+});
+
+$('#btn-syscheck').addEventListener('click', async () => {
+  const btn = $('#btn-syscheck');
+  btn.disabled = true;
+  try {
+    const r = await api.checkSystem();
+    const box = $('#sys-result');
+    box.hidden = false;
+    box.className = 'sys-result ' + (r.level === 'good' ? '' : r.level);
+    box.textContent = '';
+    const title = document.createElement('strong');
+    title.textContent = r.level === 'good' ? 'Tu equipo está listo' : r.level === 'ok' ? 'Tu equipo sirve, con algunos ajustes' : 'Tu equipo va a sufrir un poco';
+    const specs = document.createElement('div'); specs.className = 'sys-specs';
+    specs.textContent = `${r.os} · ${r.cpu} · ${r.gpu} · ${r.ramGb} GB de RAM (${r.freeGb} libres ahora)`;
+    const ul = document.createElement('ul');
+    for (const t of r.tips) { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }
+    box.append(title, specs, ul);
+  } catch (err) { toast(cleanError(err), 'error'); }
+  finally { btn.disabled = false; }
+});
+
+function openReport(message) {
+  $('#report-sub').textContent = message || 'Se manda el registro del juego y los datos de tu equipo a LJJ Studios para ver qué pasó.';
+  $('#report-error').textContent = '';
+  $('#report-note').value = '';
+  $('#report-send').hidden = !ljjEnabled();
+  $('#report-modal').hidden = false;
+  setTimeout(() => $('#report-note').focus(), 50);
+}
+$('#btn-report').addEventListener('click', () => openReport());
+$('#report-close').addEventListener('click', () => { $('#report-modal').hidden = true; });
+$('#report-modal').addEventListener('click', (e) => { if (e.target.id === 'report-modal') $('#report-modal').hidden = true; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#report-modal').hidden = true; });
+$('#report-send').addEventListener('click', async () => {
+  const btn = $('#report-send');
+  btn.disabled = true; btn.textContent = 'ENVIANDO…';
+  try {
+    const id = await api.sendReport($('#report-note').value.trim());
+    $('#report-modal').hidden = true;
+    toast(`Reporte #${id} enviado. Gracias, lo revisamos.`);
+  } catch (err) { $('#report-error').textContent = cleanError(err); }
+  finally { btn.disabled = false; btn.textContent = 'ENVIAR REPORTE'; }
+});
+$('#report-copy').addEventListener('click', async () => {
+  try { await api.copyReport($('#report-note').value.trim()); toast('Reporte copiado. Pégalo en Discord o por mensaje.'); }
+  catch (err) { $('#report-error').textContent = cleanError(err); }
+});
+
+// ---------- Fondo animado ----------
+// Partículas de luz que suben despacio, como el polvo dorado de la imagen.
+// Todo se pausa mientras se juega o si la ventana está oculta.
+const scene = { parts: [], running: false, raf: 0 };
+function startMotes() {
+  const c = $('#motes');
+  if (!c || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ctx = c.getContext('2d');
+  const fit = () => { c.width = c.clientWidth; c.height = c.clientHeight; };
+  window.addEventListener('resize', fit);
+  fit();
+  const spawn = (anywhere) => {
+    const w = c.width, h = c.height;
+    // más partículas hacia la derecha, donde está el sol
+    const x = Math.pow(Math.random(), 0.6) * w;
+    return {
+      x, y: anywhere ? Math.random() * h : h + 10,
+      s: Math.random() < 0.75 ? 2 : 3 + Math.round(Math.random()),
+      vy: 0.15 + Math.random() * 0.35, vx: (Math.random() - 0.4) * 0.25,
+      a: 0, max: 0.35 + Math.random() * 0.5, t: Math.random() * 6,
+      warm: Math.random() < 0.6,
+    };
+  };
+  for (let i = 0; i < 45; i++) scene.parts.push(spawn(true));
+  const tick = () => {
+    if (!scene.running) return;
+    ctx.clearRect(0, 0, c.width, c.height);
+    if (scene.parts.length < 60 && Math.random() < 0.3) scene.parts.push(spawn(false));
+    scene.parts = scene.parts.filter((p) => p.y > -12);
+    for (const p of scene.parts) {
+      p.t += 0.02; p.y -= p.vy; p.x += p.vx + Math.sin(p.t) * 0.15;
+      p.a = Math.min(p.max, p.a + 0.01) * (0.75 + 0.25 * Math.sin(p.t * 2));
+      ctx.globalAlpha = p.a;
+      ctx.fillStyle = p.warm ? '#ffe6a8' : '#ffffff';
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+    }
+    ctx.globalAlpha = 1;
+    scene.raf = requestAnimationFrame(tick);
+  };
+  scene.tick = tick;
+  syncScene();
+}
+function syncScene() {
+  const paused = document.hidden || state.busy;
+  document.body.classList.toggle('scene-paused', paused);
+  if (paused) { scene.running = false; cancelAnimationFrame(scene.raf); }
+  else if (!scene.running && scene.tick) { scene.running = true; scene.raf = requestAnimationFrame(scene.tick); }
+}
+const syncVideo = syncScene;
+document.addEventListener('visibilitychange', syncScene);
 
 // ---------- Inicio ----------
 (async function init() {
@@ -609,6 +876,11 @@ document.addEventListener('visibilitychange', syncVideo);
   }
   renderSettings(info);
   api.listSkins().then(({ skins }) => { skinState.list = skins; refreshHeads(); });
-  startNews(info.config.news);
+  if ($('#news')) startNews(info.config.news);
+  startMotes();
+  loadCommunity();
+  // Cada 3 minutos, y nunca mientras se juega: con 200 jugadores esto mantiene
+  // el servicio muy por debajo del límite gratis de Cloudflare.
+  setInterval(() => { if (!document.hidden && !state.busy) loadCommunity(); }, 180000);
   setStatus('Listo para el desafío', null);
 })();

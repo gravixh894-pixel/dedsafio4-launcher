@@ -124,11 +124,7 @@ Las skins que sube cada jugador se guardan en la carpeta de datos del launcher (
 
 ## Cambiar el aspecto
 
-- **Video de fondo:** `assets/background.mp4`. Conviene que sea H.264 a 1080p, porque HEVC no se reproduce en todos los Windows. Para convertir uno nuevo:
-  ```bash
-  ffmpeg -i video.mp4 -an -vf "scale=1920:-2,fps=30" -c:v libx264 -crf 23 -preset veryfast -movflags +faststart assets/background.mp4
-  ```
-  `assets/background-poster.jpg` es el cuadro que se ve mientras carga el video.
+- **Fondo:** `assets/background.jpg` (imagen de 2048×1152). La animación (acercamiento lento, resplandor del sol y partículas) está en `src/styles.css` y en `startMotes()` de `src/app.js`.
 - **Logo:** `assets/logo.png` con fondo transparente. El ícono de la app es `build/icon.png` (1024×1024).
 - **Colores:** las variables están al principio de `src/styles.css`.
 - **Captura de prueba:** `LAUNCHER_SNAPSHOT=captura.png npm start` abre el launcher, guarda una imagen y se cierra. Agrega `LAUNCHER_PAGE=skins` o `settings` para otra pestaña.

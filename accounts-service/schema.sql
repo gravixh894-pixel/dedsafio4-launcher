@@ -28,3 +28,23 @@ CREATE TABLE IF NOT EXISTS registrations (
   at  INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS registrations_ip ON registrations(ip, at);
+
+-- Configuración del launcher que se edita desde el panel (una fila: key = 'launcher').
+CREATE TABLE IF NOT EXISTS settings (
+  key    TEXT PRIMARY KEY,
+  value  TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+-- Reportes de error que mandan los jugadores desde el launcher.
+CREATE TABLE IF NOT EXISTS reports (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  username    TEXT,
+  version     TEXT,
+  note        TEXT,
+  system      TEXT,
+  log         TEXT,
+  ip          TEXT,
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS reports_ip ON reports(ip, created_at);

@@ -103,6 +103,14 @@ npx wrangler deploy
 ```
 `SERVER_KEY` es una clave larga que inventas tú (sirve `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`). El último comando muestra la dirección del servicio (`https://ljj-accounts.<tu-subdominio>.workers.dev`); ponla en `accountsUrl` y publica una versión del launcher.
 
+### Panel de administración
+
+En `https://<dirección del servicio>/admin` hay un panel para ver las cuentas, buscarlas y, con un botón, desbloquearlas, quitarles la IP guardada, cerrarles las sesiones, cambiarles la contraseña o borrarlas. Se entra con una clave aparte, que se guarda una vez:
+```
+npx wrangler secret put ADMIN_KEY
+npx wrangler deploy
+```
+
 ### En el servidor de Minecraft
 
 Pon el `.jar` de `ljj-accounts-server` y Fabric API en la carpeta `mods` del servidor. Al arrancar se crea `config/ljj-accounts.json`: completa `url` (la dirección del servicio) y `serverKey` (la misma `SERVER_KEY`). `requireAccount: true` obliga a todos a tener cuenta.

@@ -11,6 +11,15 @@
 //   POST /v1/session   { token }                     -> { username }          (renueva la IP)
 //   POST /v1/logout    { token }                     -> { ok }
 //   GET  /v1/verify?username=&ip=   (Authorization: Bearer SERVER_KEY) -> { registered, allowed, reason }
+//
+// Panel de administración (Authorization: Bearer ADMIN_KEY):
+//   GET  /admin                              página del panel
+//   GET  /v1/admin/accounts?q=&page=         lista y búsqueda
+//   POST /v1/admin/accounts/:id/unlock       quita el bloqueo por intentos fallidos
+//   POST /v1/admin/accounts/:id/clear-ip     borra la IP guardada (el servidor lo saca hasta que vuelva a abrir el launcher)
+//   POST /v1/admin/accounts/:id/logout       cierra todas sus sesiones
+//   POST /v1/admin/accounts/:id/password     { password } cambia la contraseña y cierra sus sesiones
+//   POST /v1/admin/accounts/:id/delete       borra la cuenta y deja el nombre libre
 
 const NAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
@@ -18,6 +27,8 @@ const PBKDF2_ITERATIONS = 100000; // máximo que permite Cloudflare Workers
 const SESSION_DAYS = 30;
 const MAX_FAILED = 5;
 const LOCK_MINUTES = 10;
+
+import { ADMIN_HTML } from './admin.js';
 
 const enc = new TextEncoder();
 
@@ -195,6 +206,89 @@ async function verify(request, env, url) {
   return json({ registered: true, allowed: true, reason: 'ok' });
 }
 
+// ---------- Panel de administración ----------
+
+function adminAuthorized(request, env) {
+  const auth = request.headers.get('Authorization') || '';
+  return !!env.ADMIN_KEY && sameText(auth, `Bearer ${env.ADMIN_KEY}`);
+}
+
+const PAGE_SIZE = 50;
+
+async function adminList(request, env, url) {
+  const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+  const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
+  const like = `%${q.replace(/[%_]/g, '')}%`;
+  const where = q ? 'WHERE username_lower LIKE ?1 OR email LIKE ?1 OR last_ip LIKE ?1' : '';
+  const binds = q ? [like] : [];
+  const total = await env.DB.prepare(`SELECT COUNT(*) AS n FROM accounts ${where}`).bind(...binds).first();
+  const rows = await env.DB.prepare(
+    `SELECT id, username, email, last_ip, last_login, created_at, failed_attempts, locked_until,
+            (SELECT COUNT(*) FROM sessions s WHERE s.account_id = accounts.id AND s.expires_at > ?${q ? 2 : 1}) AS sessions
+     FROM accounts ${where} ORDER BY created_at DESC LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`
+  ).bind(...binds, Date.now()).all();
+  const week = Date.now() - 7 * 864e5;
+  const stats = await env.DB.prepare(
+    'SELECT COUNT(*) AS total, SUM(CASE WHEN last_login > ? THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN locked_until > ? THEN 1 ELSE 0 END) AS locked FROM accounts'
+  ).bind(week, Date.now()).first();
+  return json({
+    accounts: rows.results,
+    total: total.n,
+    page,
+    pages: Math.max(1, Math.ceil(total.n / PAGE_SIZE)),
+    stats: { total: stats.total || 0, active: stats.active || 0, locked: stats.locked || 0 },
+    now: Date.now(),
+  });
+}
+
+async function adminAction(request, env, id, action) {
+  const acc = await env.DB.prepare('SELECT id, username FROM accounts WHERE id = ?').bind(id).first();
+  if (!acc) return fail('Esa cuenta ya no existe.', 404);
+  if (action === 'unlock') {
+    await env.DB.prepare('UPDATE accounts SET failed_attempts = 0, locked_until = 0 WHERE id = ?').bind(id).run();
+  } else if (action === 'clear-ip') {
+    await env.DB.prepare('UPDATE accounts SET last_ip = NULL WHERE id = ?').bind(id).run();
+  } else if (action === 'logout') {
+    await env.DB.prepare('DELETE FROM sessions WHERE account_id = ?').bind(id).run();
+  } else if (action === 'password') {
+    const { password } = await readBody(request);
+    if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+      return fail('La contraseña nueva debe tener al menos 8 caracteres.');
+    }
+    const salt = randomHex(16);
+    await env.DB.prepare('UPDATE accounts SET pass_hash = ?, pass_salt = ?, failed_attempts = 0, locked_until = 0 WHERE id = ?')
+      .bind(await hashPassword(password, salt), salt, id).run();
+    await env.DB.prepare('DELETE FROM sessions WHERE account_id = ?').bind(id).run();
+  } else if (action === 'delete') {
+    await env.DB.prepare('DELETE FROM sessions WHERE account_id = ?').bind(id).run();
+    await env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(id).run();
+  } else {
+    return fail('Acción desconocida.', 404);
+  }
+  return json({ ok: true, username: acc.username });
+}
+
+async function admin(request, env, url) {
+  if (!env.ADMIN_KEY) return fail('El panel está apagado: falta guardar ADMIN_KEY.', 503);
+  if (!adminAuthorized(request, env)) return fail('Clave de administrador incorrecta.', 401);
+  if (request.method === 'GET' && url.pathname === '/v1/admin/accounts') return adminList(request, env, url);
+  const m = url.pathname.match(/^\/v1\/admin\/accounts\/(\d+)\/([a-z-]+)$/);
+  if (request.method === 'POST' && m) return adminAction(request, env, Number(m[1]), m[2]);
+  return fail('Ruta no encontrada.', 404);
+}
+
+function adminPage() {
+  return new Response(ADMIN_HTML, {
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-frame-options': 'DENY',
+      'referrer-policy': 'no-referrer',
+      'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    },
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -208,7 +302,10 @@ export default {
         case 'POST /v1/session': return await session(request, env);
         case 'POST /v1/logout': return await logout(request, env);
         case 'GET /v1/verify': return await verify(request, env, url);
-        default: return fail('Ruta no encontrada.', 404);
+        case 'GET /admin': return adminPage();
+        default:
+          if (url.pathname.startsWith('/v1/admin/')) return await admin(request, env, url);
+          return fail('Ruta no encontrada.', 404);
       }
     } catch (err) {
       console.error(err);

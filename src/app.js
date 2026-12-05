@@ -54,16 +54,18 @@ function renderAccount() {
   const acc = state.settings.account || {};
   const ms = acc.type === 'microsoft';
   const input = $('#player-name');
-  input.value = acc.name || '';
-  input.disabled = ms;
+  const ljjName = ljjLoggedIn() ? state.settings.ljj.username : null;
+  input.value = ljjName || acc.name || '';
+  input.disabled = ms || !!ljjName;
   $('#btn-ms').textContent = ms ? 'Cambiar a sin premium' : 'Entrar con Microsoft';
   $('#side-name').textContent = acc.name || 'Sin nombre';
-  $('#side-type').textContent = ms ? 'PREMIUM' : 'NO PREMIUM';
+  $('#side-type').textContent = ms ? 'PREMIUM' : (ljjName ? 'LJJ ACCOUNTS' : 'NO PREMIUM');
   refreshHeads();
   $('#account-desc').textContent = ms
     ? `Sesión de Microsoft activa como ${acc.name}.`
     : 'Estás usando un nombre sin premium. Sirve para servidores no premium.';
   $('#btn-logout').style.display = ms ? '' : 'none';
+  renderLjj();
   validateName();
 }
 function validateName() {
@@ -73,6 +75,9 @@ function validateName() {
   const v = $('#player-name').value.trim();
   if (!v) { hint.textContent = 'Escribe tu nombre'; hint.className = 'hint'; return false; }
   if (!NAME_RE.test(v)) { hint.textContent = '3 a 16: letras, números o _'; hint.className = 'hint bad'; return false; }
+  if (ljjLoggedIn()) { hint.textContent = '✓ Cuenta LJJ'; hint.className = 'hint good'; return true; }
+  if (ljj.taken[v.toLowerCase()] === true) { hint.textContent = 'Nombre registrado: inicia sesión'; hint.className = 'hint bad'; return true; }
+  if (ljj.taken[v.toLowerCase()] === false && ljjEnabled()) { hint.textContent = '✓ Nombre libre'; hint.className = 'hint good'; return true; }
   hint.textContent = '✓ Nombre válido'; hint.className = 'hint good'; return true;
 }
 
@@ -85,6 +90,7 @@ $('#player-name').addEventListener('input', () => {
     state.settings = await api.saveSettings({ account: { type: 'offline', name } });
     $('#side-name').textContent = name || 'Sin nombre';
     refreshHeads();
+    checkLjjName(name);
   }, 400);
 });
 
@@ -110,6 +116,123 @@ $('#btn-ms').addEventListener('click', async () => {
 $('#btn-logout').addEventListener('click', async () => {
   state.settings = await api.logout();
   renderAccount();
+});
+
+// ---------- LJJ Accounts ----------
+// Cuentas para jugar sin premium. Si accountsUrl está vacío en
+// config/launcher.json, todo esto queda apagado.
+const ljj = { taken: {}, mode: 'login', thenPlay: false };
+const ljjEnabled = () => !!(state.config && state.config.accountsUrl);
+const ljjLoggedIn = () => !!(state.settings.ljj && state.settings.ljj.loggedIn);
+
+function renderLjj() {
+  const offline = (state.settings.account || {}).type !== 'microsoft';
+  const show = ljjEnabled() && offline;
+  $('#ljj-row').hidden = !show;
+  $('#ljj-settings').hidden = !(ljjEnabled() && ljjLoggedIn());
+  if (!show) return;
+  if (ljjLoggedIn()) {
+    $('#ljj-status').textContent = `Sesión iniciada · ${state.settings.ljj.username}`;
+    $('#ljj-status').className = 'ljj-status ok';
+    $('#ljj-open').hidden = true;
+    $('#ljj-settings-text').textContent = `Sesión de LJJ Accounts iniciada como ${state.settings.ljj.username}.`;
+  } else {
+    $('#ljj-status').textContent = 'Sin sesión';
+    $('#ljj-status').className = 'ljj-status';
+    $('#ljj-open').hidden = false;
+  }
+}
+
+async function checkLjjName(name) {
+  if (!ljjEnabled() || ljjLoggedIn() || !NAME_RE.test(name || '')) return;
+  try {
+    const r = await api.ljjCheck(name);
+    ljj.taken[name.toLowerCase()] = !!r.registered;
+    validateName();
+  } catch { /* sin conexión: se revisa al jugar */ }
+}
+
+function setLjjMode(mode) {
+  ljj.mode = mode;
+  $$('#ljj-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === mode));
+  $$('#ljj-form .form-field[data-only]').forEach((f) => { f.hidden = f.dataset.only !== mode; });
+  $('#ljj-title').textContent = mode === 'login' ? 'Inicia sesión' : 'Crea tu cuenta';
+  $('#ljj-submit').textContent = mode === 'login' ? 'ENTRAR' : 'CREAR CUENTA';
+  $('#ljj-pass').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  $('#ljj-error').textContent = '';
+}
+
+function openLjj(mode, { thenPlay = false, message = '' } = {}) {
+  const name = $('#player-name').value.trim();
+  ljj.thenPlay = thenPlay;
+  setLjjMode(mode);
+  $('#ljj-name').value = name;
+  $('#ljj-login').value = (state.settings.ljj && state.settings.ljj.username) || name;
+  $('#ljj-pass').value = '';
+  $('#ljj-pass2').value = '';
+  $('#ljj-sub').textContent = message || (mode === 'login'
+    ? 'Escribe la contraseña de tu cuenta LJJ.'
+    : 'Elige tu nombre de jugador. Nadie más podrá usarlo en el servidor.');
+  $('#ljj-modal').hidden = false;
+  const first = mode === 'login'
+    ? ($('#ljj-login').value ? $('#ljj-pass') : $('#ljj-login'))
+    : ($('#ljj-name').value ? $('#ljj-email') : $('#ljj-name'));
+  setTimeout(() => first.focus(), 50);
+}
+function closeLjj() { $('#ljj-modal').hidden = true; ljj.thenPlay = false; }
+
+$$('#ljj-tabs button').forEach((b) => b.addEventListener('click', () => setLjjMode(b.dataset.tab)));
+$('#ljj-close').addEventListener('click', closeLjj);
+$('#ljj-modal').addEventListener('click', (e) => { if (e.target.id === 'ljj-modal') closeLjj(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#ljj-modal').hidden) closeLjj(); });
+$('#ljj-open').addEventListener('click', () => {
+  const name = $('#player-name').value.trim().toLowerCase();
+  openLjj(ljj.taken[name] === false ? 'register' : 'login');
+});
+['ljj-name', 'ljj-login', 'ljj-email', 'ljj-pass', 'ljj-pass2'].forEach((id) =>
+  $('#' + id).addEventListener('input', () => { $('#ljj-error').textContent = ''; }));
+
+$('#ljj-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = (m) => { $('#ljj-error').textContent = m; };
+  const pass = $('#ljj-pass').value;
+  let data;
+  if (ljj.mode === 'register') {
+    const username = $('#ljj-name').value.trim();
+    const email = $('#ljj-email').value.trim();
+    if (!NAME_RE.test(username)) return err('El nombre debe tener de 3 a 16 caracteres: letras, números o guion bajo.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err('Escribe un correo válido.');
+    if (pass.length < 8) return err('La contraseña debe tener al menos 8 caracteres.');
+    if (pass !== $('#ljj-pass2').value) return err('Las contraseñas no coinciden.');
+    data = { username, email, password: pass };
+  } else {
+    const login = $('#ljj-login').value.trim();
+    if (!login) return err('Escribe tu nombre de jugador o tu correo.');
+    if (!pass) return err('Escribe tu contraseña.');
+    data = { login, password: pass };
+  }
+  const btn = $('#ljj-submit');
+  btn.disabled = true;
+  try {
+    state.settings = ljj.mode === 'register' ? await api.ljjRegister(data) : await api.ljjLogin(data);
+    const play = ljj.thenPlay;
+    closeLjj();
+    renderAccount();
+    toast(`Listo, ${state.settings.ljj.username}. Tu cuenta LJJ está activa.`);
+    if (play) $('#play-btn').click();
+  } catch (e2) {
+    const msg = cleanError(e2);
+    err(msg);
+    if (/ya está registrado/.test(msg)) { setLjjMode('login'); $('#ljj-login').value = data.username; $('#ljj-error').textContent = msg; }
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('#ljj-logout').addEventListener('click', async () => {
+  state.settings = await api.ljjLogout();
+  renderAccount();
+  toast('Cerraste sesión de LJJ Accounts.');
 });
 
 // ---------- Ajustes ----------
@@ -338,19 +461,37 @@ $('#apply-skin').addEventListener('click', async () => {
 $('#play-btn').addEventListener('click', async () => {
   if (state.busy) return;
   if (!validateName()) { toast('Primero escribe un nombre válido.', 'error'); $('#player-name').focus(); return; }
+  const offline = (state.settings.account || {}).type !== 'microsoft';
+  if (ljjEnabled() && offline && !ljjLoggedIn()) {
+    const name = $('#player-name').value.trim();
+    if (ljj.taken[name.toLowerCase()] === undefined) await checkLjjName(name);
+    const taken = ljj.taken[name.toLowerCase()];
+    openLjj(taken === false ? 'register' : 'login', {
+      thenPlay: true,
+      message: taken ? `El nombre ${name} ya tiene dueño. Si es tuyo, escribe su contraseña.` : '',
+    });
+    return;
+  }
   state.busy = true;
   $('#play-btn').disabled = true;
-  $('#play-sub').textContent = 'Preparando…';
+  $('#play-label').textContent = 'PREPARANDO…';
   try {
     await api.launch();
-    $('#play-sub').textContent = 'En juego';
+    $('#play-label').textContent = 'EN JUEGO';
     syncVideo();
   } catch (err) {
     state.busy = false;
     $('#play-btn').disabled = false;
-    $('#play-sub').textContent = 'Dedsafio 4';
+    $('#play-label').textContent = 'JUGAR';
     setStatus('No se pudo iniciar', null);
-    toast(cleanError(err), 'error');
+    const msg = cleanError(err);
+    if (msg.startsWith('[LJJ] ')) {
+      state.settings = await api.info().then((i) => i.settings);
+      renderAccount();
+      openLjj('login', { thenPlay: true, message: msg.slice(6) });
+    } else {
+      toast(msg, 'error');
+    }
   }
 });
 
@@ -358,7 +499,7 @@ api.onStatus((p) => setStatus(p.text, p.percent));
 api.onClosed((code) => {
   state.busy = false;
   $('#play-btn').disabled = false;
-  $('#play-sub').textContent = 'Dedsafio 4';
+  $('#play-label').textContent = 'JUGAR';
   syncVideo();
   setStatus(code === 0 ? 'Partida terminada. ¿Otra ronda?' : `Minecraft se cerró con código ${code}. Mira el registro en Ajustes.`, null);
 });
@@ -451,6 +592,7 @@ document.addEventListener('visibilitychange', syncVideo);
   $('#install-meta').textContent = ver;
   $('#mini-version').textContent = ver;
   renderAccount();
+  checkLjjName($('#player-name').value.trim());
   renderSettings(info);
   api.listSkins().then(({ skins }) => { skinState.list = skins; refreshHeads(); });
   startNews(info.config.news);

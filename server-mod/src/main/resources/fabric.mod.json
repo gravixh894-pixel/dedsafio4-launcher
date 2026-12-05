@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "ljj-accounts-server",
+  "version": "${version}",
+  "name": "LJJ Accounts (servidor)",
+  "description": "Comprueba con LJJ Accounts que quien entra con un nombre registrado lo hace desde la IP con la que inició sesión en el launcher.",
+  "authors": ["LJJ Studios"],
+  "license": "All-Rights-Reserved",
+  "environment": "server",
+  "entrypoints": {
+    "server": ["com.ljjstudios.accounts.LjjAccountsServer"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

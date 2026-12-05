@@ -1,0 +1,30 @@
+# Compila el mod de servidor de LJJ Accounts cada vez que cambia su código.
+# El .jar queda en la ejecución, en "Artifacts" (ljj-accounts-server).
+name: Compilar mod de servidor
+
+on:
+  push:
+    paths: ['server-mod/**', '.github/workflows/server-mod.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server-mod
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle build --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ljj-accounts-server
+          path: server-mod/build/libs/ljj-accounts-server-*.jar
+          if-no-files-found: error

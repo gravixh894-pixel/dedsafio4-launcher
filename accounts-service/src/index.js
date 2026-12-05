@@ -1,0 +1,218 @@
+// LJJ Accounts — cuentas para jugadores no premium del Dedsafio 4.
+//
+// El launcher registra e inicia sesión aquí; cada inicio de sesión guarda la
+// IP desde la que se jugó. El mod del servidor pregunta en /v1/verify si el
+// nombre que entra está registrado y si llega desde esa IP.
+//
+// Rutas (todas responden JSON):
+//   POST /v1/check     { username }                  -> { registered }
+//   POST /v1/register  { username, email, password } -> { token, username }
+//   POST /v1/login     { login, password }           -> { token, username }   (login = nombre o correo)
+//   POST /v1/session   { token }                     -> { username }          (renueva la IP)
+//   POST /v1/logout    { token }                     -> { ok }
+//   GET  /v1/verify?username=&ip=   (Authorization: Bearer SERVER_KEY) -> { registered, allowed, reason }
+
+const NAME_RE = /^[A-Za-z0-9_]{3,16}$/;
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
+const PBKDF2_ITERATIONS = 100000; // máximo que permite Cloudflare Workers
+const SESSION_DAYS = 30;
+const MAX_FAILED = 5;
+const LOCK_MINUTES = 10;
+
+const enc = new TextEncoder();
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+const fail = (message, status = 400) => json({ error: message }, status);
+
+function toHex(buf) {
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+function randomHex(bytes) {
+  const a = new Uint8Array(bytes);
+  crypto.getRandomValues(a);
+  return toHex(a);
+}
+async function sha256(text) {
+  return toHex(await crypto.subtle.digest('SHA-256', enc.encode(text)));
+}
+async function hashPassword(password, saltHex) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const salt = new Uint8Array(saltHex.match(/../g).map((h) => parseInt(h, 16)));
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ITERATIONS }, key, 256);
+  return toHex(bits);
+}
+function sameText(a, b) {
+  const x = enc.encode(String(a));
+  const y = enc.encode(String(b));
+  if (x.length !== y.length) return false;
+  return crypto.subtle.timingSafeEqual ? crypto.subtle.timingSafeEqual(x, y) : x.every((v, i) => v === y[i]);
+}
+
+function clientIp(request) {
+  return normalizeIp(request.headers.get('CF-Connecting-IP') || '');
+}
+function normalizeIp(ip) {
+  ip = String(ip || '').trim();
+  if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+  return ip.toLowerCase();
+}
+
+async function readBody(request) {
+  try { return await request.json(); } catch { return {}; }
+}
+
+async function createSession(env, accountId) {
+  const token = randomHex(32);
+  const now = Date.now();
+  await env.DB.prepare('INSERT INTO sessions (token_hash, account_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+    .bind(await sha256(token), accountId, now, now + SESSION_DAYS * 864e5).run();
+  return token;
+}
+
+async function touchIp(env, accountId, ip) {
+  await env.DB.prepare('UPDATE accounts SET last_ip = ?, last_login = ? WHERE id = ?').bind(ip, Date.now(), accountId).run();
+}
+
+// ---------- Rutas ----------
+
+async function check(request, env) {
+  const { username } = await readBody(request);
+  if (!NAME_RE.test(username || '')) return fail('Nombre no válido.');
+  const row = await env.DB.prepare('SELECT 1 FROM accounts WHERE username_lower = ?').bind(username.toLowerCase()).first();
+  return json({ registered: !!row });
+}
+
+async function register(request, env) {
+  const body = await readBody(request);
+  const username = String(body.username || '').trim();
+  const email = String(body.email || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  if (!NAME_RE.test(username)) return fail('El nombre debe tener de 3 a 16 caracteres: letras, números o guion bajo.');
+  if (!EMAIL_RE.test(email)) return fail('Escribe un correo válido.');
+  if (password.length < 8 || password.length > 128) return fail('La contraseña debe tener al menos 8 caracteres.');
+
+  const ip = clientIp(request);
+  const since = Date.now() - 864e5;
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM registrations WHERE ip = ? AND at > ?').bind(ip, since).first();
+  if (recent && recent.n >= Number(env.MAX_REGISTRATIONS_PER_IP || 5)) {
+    return fail('Se crearon demasiadas cuentas desde esta conexión. Intenta mañana.', 429);
+  }
+
+  const taken = await env.DB.prepare('SELECT username_lower, email FROM accounts WHERE username_lower = ? OR email = ?')
+    .bind(username.toLowerCase(), email).first();
+  if (taken) {
+    return taken.username_lower === username.toLowerCase()
+      ? fail('Ese nombre ya está registrado. Inicia sesión con su contraseña.', 409)
+      : fail('Ese correo ya tiene una cuenta.', 409);
+  }
+
+  const salt = randomHex(16);
+  const hash = await hashPassword(password, salt);
+  const now = Date.now();
+  const res = await env.DB.prepare(
+    'INSERT INTO accounts (username, username_lower, email, pass_hash, pass_salt, last_ip, last_login, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind(username, username.toLowerCase(), email, hash, salt, ip, now, now).run();
+  await env.DB.prepare('INSERT INTO registrations (ip, at) VALUES (?, ?)').bind(ip, now).run();
+
+  const token = await createSession(env, res.meta.last_row_id);
+  return json({ token, username });
+}
+
+async function login(request, env) {
+  const body = await readBody(request);
+  const id = String(body.login || body.username || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  if (!id || !password) return fail('Escribe tu nombre o correo y tu contraseña.');
+
+  const acc = await env.DB.prepare('SELECT * FROM accounts WHERE username_lower = ? OR email = ?').bind(id, id).first();
+  // Mismo mensaje si no existe o si la contraseña está mal.
+  const wrong = () => fail('Nombre, correo o contraseña incorrectos.', 401);
+  if (!acc) return wrong();
+
+  const now = Date.now();
+  if (acc.locked_until > now) {
+    const min = Math.ceil((acc.locked_until - now) / 60000);
+    return fail(`Demasiados intentos fallidos. Espera ${min} minuto${min === 1 ? '' : 's'}.`, 429);
+  }
+
+  const hash = await hashPassword(password, acc.pass_salt);
+  if (!sameText(hash, acc.pass_hash)) {
+    const failed = acc.failed_attempts + 1;
+    const lock = failed >= MAX_FAILED ? now + LOCK_MINUTES * 60000 : 0;
+    await env.DB.prepare('UPDATE accounts SET failed_attempts = ?, locked_until = ? WHERE id = ?')
+      .bind(lock ? 0 : failed, lock, acc.id).run();
+    return wrong();
+  }
+
+  await env.DB.prepare('UPDATE accounts SET failed_attempts = 0, locked_until = 0 WHERE id = ?').bind(acc.id).run();
+  await touchIp(env, acc.id, clientIp(request));
+  const token = await createSession(env, acc.id);
+  return json({ token, username: acc.username });
+}
+
+async function findSession(env, token) {
+  if (!/^[a-f0-9]{64}$/.test(token || '')) return null;
+  return env.DB.prepare(
+    'SELECT s.account_id, s.expires_at, a.username FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?'
+  ).bind(await sha256(token)).first();
+}
+
+async function session(request, env) {
+  const { token } = await readBody(request);
+  const s = await findSession(env, token);
+  if (!s || s.expires_at < Date.now()) return fail('Tu sesión de LJJ Accounts expiró. Inicia sesión otra vez.', 401);
+  await touchIp(env, s.account_id, clientIp(request));
+  return json({ username: s.username });
+}
+
+async function logout(request, env) {
+  const { token } = await readBody(request);
+  if (/^[a-f0-9]{64}$/.test(token || '')) {
+    await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
+  }
+  return json({ ok: true });
+}
+
+async function verify(request, env, url) {
+  const auth = request.headers.get('Authorization') || '';
+  if (!env.SERVER_KEY || !sameText(auth, `Bearer ${env.SERVER_KEY}`)) return fail('No autorizado.', 401);
+
+  const username = url.searchParams.get('username') || '';
+  const ip = normalizeIp(url.searchParams.get('ip'));
+  if (!NAME_RE.test(username) || !ip) return fail('Faltan datos.');
+
+  const acc = await env.DB.prepare('SELECT last_ip, last_login FROM accounts WHERE username_lower = ?').bind(username.toLowerCase()).first();
+  if (!acc) return json({ registered: false, allowed: true, reason: 'not_registered' });
+
+  const maxAge = Number(env.IP_MAX_AGE_HOURS || 720) * 3600e3;
+  if (!acc.last_ip || acc.last_ip !== ip) return json({ registered: true, allowed: false, reason: 'ip_mismatch' });
+  if (!acc.last_login || Date.now() - acc.last_login > maxAge) return json({ registered: true, allowed: false, reason: 'expired' });
+  return json({ registered: true, allowed: true, reason: 'ok' });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const route = `${request.method} ${url.pathname.replace(/\/+$/, '') || '/'}`;
+    try {
+      switch (route) {
+        case 'GET /': return json({ service: 'LJJ Accounts', ok: true });
+        case 'POST /v1/check': return await check(request, env);
+        case 'POST /v1/register': return await register(request, env);
+        case 'POST /v1/login': return await login(request, env);
+        case 'POST /v1/session': return await session(request, env);
+        case 'POST /v1/logout': return await logout(request, env);
+        case 'GET /v1/verify': return await verify(request, env, url);
+        default: return fail('Ruta no encontrada.', 404);
+      }
+    } catch (err) {
+      console.error(err);
+      return fail('Error interno de LJJ Accounts.', 500);
+    }
+  },
+};

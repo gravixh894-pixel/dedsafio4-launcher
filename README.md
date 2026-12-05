@@ -70,6 +70,43 @@ Cuando termine la compilación (unos 10 minutos, se ve en la pestaña Actions de
 
 Si no quieres usar GitHub Actions, también puedes publicar desde tu equipo con `GH_TOKEN=tu_token npm run release` (Windows se compila mejor desde Windows y Mac desde una Mac).
 
+## LJJ Accounts
+
+Cuentas para jugar sin premium. El jugador crea su cuenta en el launcher con nombre, correo y contraseña. Un nombre registrado solo lo puede usar su dueño:
+
+- **En el launcher:** si el nombre ya tiene cuenta, pide la contraseña antes de abrir Minecraft. Cada vez que se juega, LJJ Accounts guarda la IP desde la que se jugó.
+- **En el servidor:** el mod `server-mod` pregunta a LJJ Accounts, cuando alguien entra, si su nombre está registrado y si llega desde esa IP. Si no, lo saca.
+
+Partes:
+
+| Carpeta | Qué es |
+|---|---|
+| `accounts-service/` | El servicio (Cloudflare Workers + base de datos D1). Contraseñas con PBKDF2, bloqueo de 10 minutos tras 5 intentos fallidos, máximo 5 cuentas nuevas por conexión al día. |
+| `lib/accounts.js`, `src/` | La parte del launcher. Habla con el servicio por IPv4 para que la IP coincida con la del juego. |
+| `server-mod/` | Mod Fabric de servidor. GitHub lo compila solo (Actions → "Compilar mod de servidor" → Artifacts). |
+
+Si `accountsUrl` está vacío en `config/launcher.json`, LJJ Accounts queda apagado y el launcher funciona como antes.
+
+### Publicar el servicio (una vez)
+
+```
+cd accounts-service
+npm install
+npx wrangler login
+npx wrangler d1 create ljj-accounts
+```
+Copia el `database_id` que muestra el último comando en `wrangler.toml`. Luego:
+```
+npm run db:init
+npx wrangler secret put SERVER_KEY
+npx wrangler deploy
+```
+`SERVER_KEY` es una clave larga que inventas tú (sirve `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`). El último comando muestra la dirección del servicio (`https://ljj-accounts.<tu-subdominio>.workers.dev`); ponla en `accountsUrl` y publica una versión del launcher.
+
+### En el servidor de Minecraft
+
+Pon el `.jar` de `ljj-accounts-server` y Fabric API en la carpeta `mods` del servidor. Al arrancar se crea `config/ljj-accounts.json`: completa `url` (la dirección del servicio) y `serverKey` (la misma `SERVER_KEY`). `requireAccount: true` obliga a todos a tener cuenta.
+
 ## Skins
 
 - **Con cuenta de Microsoft** la skin se sube al perfil del jugador con la API de Mojang, igual que desde minecraft.net. La ve todo el mundo en cualquier servidor.

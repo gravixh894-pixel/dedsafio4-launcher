@@ -622,6 +622,9 @@ function renderCommunity() {
   }
   // Creadores
   renderCreators(c.creators || []);
+  // Jugadores y créditos
+  renderPlayers(c.players || []);
+  renderCredits(c.credits || []);
   // Anuncio
   renderAnnouncement(c.announcement || {});
   // Organizadores
@@ -687,6 +690,59 @@ function renderCreators(list) {
     }
     card.append(img, box);
     grid.appendChild(card);
+  }
+}
+
+const MC_NAME = /^[A-Za-z0-9_]{3,16}$/;
+function personCard(name, role, url, tag = 'button') {
+  const card = document.createElement(url ? 'button' : 'div');
+  card.className = 'creator' + (url ? '' : ' nolink');
+  const img = document.createElement('img');
+  img.alt = '';
+  img.src = MC_NAME.test(name) ? headUrl(name) : DEFAULT_HEAD;
+  img.addEventListener('error', () => { img.src = DEFAULT_HEAD; });
+  const box = document.createElement('div');
+  const n = document.createElement('div'); n.className = 'creator-name'; n.textContent = name;
+  box.appendChild(n);
+  if (role) { const r = document.createElement('span'); r.className = 'role-pill'; r.textContent = role.toUpperCase(); box.appendChild(r); }
+  if (url) card.addEventListener('click', () => api.openExternal(url));
+  card.append(img, box);
+  return card;
+}
+
+function renderPlayers(list) {
+  $('#nav-players').hidden = !list.length;
+  for (const g of ['paga', 'invitado']) {
+    const items = list.filter((p) => p.group === g);
+    $(`#group-${g}`).hidden = !items.length;
+    $(`#count-${g}`).textContent = items.length ? `· ${items.length}` : '';
+    const grid = $(`#grid-${g}`);
+    grid.textContent = '';
+    for (const p of items) grid.appendChild(personCard(p.name, p.role));
+  }
+}
+
+function renderCredits(list) {
+  $('#nav-credits').hidden = !list.length;
+  const box = $('#credits-list');
+  box.textContent = '';
+  for (const c of list) {
+    const row = document.createElement(c.url ? 'button' : 'div');
+    row.className = 'credit';
+    const img = document.createElement('img');
+    img.alt = '';
+    if (MC_NAME.test(c.name) && !/studio/i.test(c.name)) {
+      img.src = headUrl(c.name);
+      img.addEventListener('error', () => { img.src = DEFAULT_HEAD; });
+    } else {
+      img.src = '../assets/studio-logo.png';
+      img.className = 'studio';
+    }
+    const name = document.createElement('div'); name.className = 'credit-name'; name.textContent = c.name;
+    const role = document.createElement('div'); role.className = 'credit-role'; role.textContent = (c.role || '').toUpperCase();
+    row.append(img, name, role);
+    if (c.url) row.addEventListener('click', () => api.openExternal(c.url));
+    box.appendChild(row);
   }
 }
 

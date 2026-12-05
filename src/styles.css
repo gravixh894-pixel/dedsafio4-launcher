@@ -478,3 +478,24 @@ body.has-infobar { --infobar: 40px; }
 .about-title { font-family: 'Display'; font-weight: 700; font-size: 18px; }
 .nav-studio { height: 34px; width: auto; margin-left: -12px; padding-left: 14px; border-left: 1px solid var(--line-hi); opacity: .9; }
 .server-pill.starting .dot { background: var(--gold); animation: blink 1s ease-in-out infinite; }
+
+/* ---------- Jugadores y créditos ---------- */
+#page-players, #page-credits { overflow-y: auto; padding-bottom: 24px; }
+.player-group { margin-bottom: 22px; }
+.player-group[hidden] { display: none; }
+.group-title { font-family: 'Pixel', 'Body', sans-serif; font-size: 15px; letter-spacing: 1px; font-weight: 400; -webkit-font-smoothing: none; color: var(--gold); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.group-count { font-size: 10px; color: var(--muted); }
+.role-pill { display: inline-block; margin-top: 4px; padding: 2px 7px; font-family: 'Pixel', 'Body', sans-serif; font-size: 10px; letter-spacing: 1px; -webkit-font-smoothing: none; color: #ddd7cf; border: 1px solid var(--line-hi); background: rgba(255,255,255,0.04); }
+#group-paga .creator { border-color: rgba(240,180,82,0.35); }
+#group-paga .role-pill { color: var(--gold); border-color: rgba(240,180,82,0.4); }
+.credits-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; margin: 6px 0 22px; }
+.credits-head h2 { font-family: 'Display'; font-weight: 700; font-size: 28px; letter-spacing: 2px; }
+.credits-head p { color: var(--muted); }
+.credits-logo { height: 64px; width: auto; opacity: .9; }
+.credits-list { width: 100%; max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+.credit { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(10px); text-align: left; }
+button.credit:hover { border-color: var(--gold); }
+.credit img { width: 40px; height: 40px; image-rendering: pixelated; background: #1a1a20; flex-shrink: 0; }
+.credit-role { margin-left: auto; font-family: 'Pixel', 'Body', sans-serif; font-size: 15px; letter-spacing: 1px; -webkit-font-smoothing: none; color: var(--gold); text-align: right; }
+.credit-name { font-family: 'Display'; font-weight: 700; font-size: 17px; }
+.credit img.studio { object-fit: contain; background: none; padding: 4px; image-rendering: auto; }

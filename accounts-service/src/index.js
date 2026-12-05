@@ -223,6 +223,8 @@ const DEFAULT_CONFIG = {
   live: { on: false, url: '', label: 'EN VIVO' },
   links: { discord: '', youtube: '', tiktok: '', kick: '', twitch: '', instagram: '', x: '' },
   creators: [],
+  players: [],
+  credits: [],
   announcement: { id: '', text: '', level: 'info' },
   server: { address: '' },
   admins: [],
@@ -248,6 +250,12 @@ function sanitizeConfig(c) {
     creators: (Array.isArray(c.creators) ? c.creators : []).slice(0, 60).map((x) => ({
       name: str(x && x.name, 16), role: str(x && x.role, 40), url: httpUrl(x && x.url),
     })).filter((x) => NAME_RE.test(x.name)),
+    players: (Array.isArray(c.players) ? c.players : []).slice(0, 400).map((x) => ({
+      name: str(x && x.name, 16), role: str(x && x.role, 40), group: (x && x.group) === 'paga' ? 'paga' : 'invitado',
+    })).filter((x) => NAME_RE.test(x.name)),
+    credits: (Array.isArray(c.credits) ? c.credits : []).slice(0, 60).map((x) => ({
+      name: str(x && x.name, 32), role: str(x && x.role, 60), url: httpUrl(x && x.url),
+    })).filter((x) => x.name),
     announcement: { id: str(a.id, 40), text: str(a.text, 280), level: ['info', 'warn', 'hot'].includes(a.level) ? a.level : 'info' },
     server: { address: str((c.server || {}).address, 120).replace(/[^A-Za-z0-9.:\-\[\]]/g, '') },
     admins: names(c.admins, 20),

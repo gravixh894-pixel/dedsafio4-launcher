@@ -176,6 +176,21 @@ export const ADMIN_HTML = `<!DOCTYPE html>
         <div class="help">Uno por línea: nombre de Minecraft, rol y enlace separados por |. El rol y el enlace son opcionales. Salen en la pestaña CREADORES con su cabeza de Minecraft.</div>
       </div>
       <div class="card sect">
+        <h3>Jugadores invitados</h3>
+        <textarea id="c-p-inv" placeholder="Nombre de Minecraft | Rol"></textarea>
+        <div class="help">Uno por línea: nombre de Minecraft y rol separados por |. El rol es opcional (ej: Constructor, Médico, Líder).</div>
+      </div>
+      <div class="card sect">
+        <h3>Jugadores de paga</h3>
+        <textarea id="c-p-paga" placeholder="Nombre de Minecraft | Rol"></textarea>
+        <div class="help">Igual que los invitados. Salen en la pestaña JUGADORES del launcher, cada grupo por separado.</div>
+      </div>
+      <div class="card sect span2">
+        <h3>Créditos del launcher</h3>
+        <textarea id="c-credits" placeholder="Nombre | Rol | https://enlace (opcional)"></textarea>
+        <div class="help">Quienes hicieron el launcher, uno por línea. Si el nombre es de Minecraft sale con su cabeza. Salen en la pestaña CRÉDITOS.</div>
+      </div>
+      <div class="card sect">
         <h3>Lista blanca</h3>
         <label class="check"><input type="checkbox" id="c-wl-on"> Solo pueden entrar los de esta lista</label>
         <textarea id="c-wl-names" placeholder="Un nombre por línea"></textarea>
@@ -370,6 +385,9 @@ export const ADMIN_HTML = `<!DOCTYPE html>
     $('c-ann-text').value = c.announcement.text; $('c-ann-level').value = c.announcement.level;
     LINKS.forEach((k) => { $('c-l-' + k).value = c.links[k] || ''; });
     $('c-creators').value = c.creators.map((x) => [x.name, x.role, x.url].filter((v, i) => v || i === 0).join(' | ')).join('\\n');
+    const pl = (g) => c.players.filter((x) => x.group === g).map((x) => [x.name, x.role].filter(Boolean).join(' | ')).join('\\n');
+    $('c-p-inv').value = pl('invitado'); $('c-p-paga').value = pl('paga');
+    $('c-credits').value = c.credits.map((x) => [x.name, x.role, x.url].filter((v, i) => v || i === 0).join(' | ')).join('\\n');
     $('c-wl-on').checked = c.whitelist.enabled; $('c-wl-names').value = c.whitelist.names.join('\\n');
     $('c-admins').value = c.admins.join('\\n');
     $('c-options').value = c.options;
@@ -391,6 +409,8 @@ export const ADMIN_HTML = `<!DOCTYPE html>
       announcement: { text: annText, level: $('c-ann-level').value, id: annText ? (annText === lastAnn ? undefined : String(Date.now())) : '' },
       links,
       creators: lines($('c-creators').value).map((l) => { const [name, role, url] = l.split('|').map((x) => (x || '').trim()); return { name, role, url }; }),
+      players: [['invitado', 'c-p-inv'], ['paga', 'c-p-paga']].flatMap(([group, id]) => lines($(id).value).map((l) => { const [name, role] = l.split('|').map((x) => (x || '').trim()); return { name, role, group }; })),
+      credits: lines($('c-credits').value).map((l) => { const [name, role, url] = l.split('|').map((x) => (x || '').trim()); return { name, role, url }; }),
       whitelist: { enabled: $('c-wl-on').checked, names: lines($('c-wl-names').value) },
       admins: lines($('c-admins').value),
       options: $('c-options').value,

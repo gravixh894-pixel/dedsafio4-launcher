@@ -16,6 +16,8 @@
         <button class="nav-item active" data-page="play">JUGAR</button>
         <button class="nav-item" data-page="skins">SKINS</button>
         <button class="nav-item" data-page="creators" id="nav-creators" hidden>CREADORES</button>
+        <button class="nav-item" data-page="players" id="nav-players" hidden>JUGADORES</button>
+        <button class="nav-item" data-page="credits" id="nav-credits" hidden>CRÉDITOS</button>
         <button class="nav-item" data-page="settings">AJUSTES</button>
       </nav>
     </div>
@@ -188,6 +190,34 @@
           </div>
         </div>
         <div class="creator-grid" id="creator-grid"></div>
+      </section>
+
+      <!-- ===== Página: Jugadores ===== -->
+      <section class="page" id="page-players">
+        <div class="page-head">
+          <div>
+            <h2>JUGADORES</h2>
+            <p>Los participantes del Dedsafio 4 y el rol de cada uno.</p>
+          </div>
+        </div>
+        <div class="player-group" id="group-paga">
+          <h3 class="group-title">JUGADORES DE PAGA <span class="group-count" id="count-paga"></span></h3>
+          <div class="creator-grid" id="grid-paga"></div>
+        </div>
+        <div class="player-group" id="group-invitado">
+          <h3 class="group-title">JUGADORES INVITADOS <span class="group-count" id="count-invitado"></span></h3>
+          <div class="creator-grid" id="grid-invitado"></div>
+        </div>
+      </section>
+
+      <!-- ===== Página: Créditos ===== -->
+      <section class="page" id="page-credits">
+        <div class="credits-head">
+          <img src="../assets/studio-logo.png" alt="LJJ Studios" class="credits-logo" />
+          <h2>CRÉDITOS</h2>
+          <p>Las personas que hicieron el Dedsafio 4 Launcher.</p>
+        </div>
+        <div class="credits-list" id="credits-list"></div>
       </section>
 
       <!-- ===== Página: Ajustes ===== -->

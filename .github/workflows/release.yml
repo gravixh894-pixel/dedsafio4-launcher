@@ -1,5 +1,9 @@
 # Publica una actualización del launcher cada vez que se sube una etiqueta
 # de versión (v1.0.1, v1.0.2, ...).
+#
+# Primero compila el instalador y después lo sube con la herramienta oficial
+# de GitHub (gh). Si algún archivo no sube, la ejecución falla con ✗ en vez
+# de quedar a medias.
 name: Publicar actualización
 
 on:
@@ -8,12 +12,7 @@ on:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Para volver a compilar para Mac: os: [windows-latest, macos-latest]
-        os: [windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     permissions:
       contents: write
     steps:
@@ -23,7 +22,22 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run release
+      - name: Compilar el instalador
+        run: npx electron-builder --config electron-builder.config.js --win --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Subir a Releases
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -e
+          ls -la dist
+          FILES=$(ls dist/*.exe dist/*.exe.blockmap dist/latest.yml)
+          REPO=$(node -p "require('./config/launcher.json').updateRepo")
+          if gh release view "$GITHUB_REF_NAME" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" $FILES --repo "$REPO" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" $FILES --repo "$REPO" --title "${GITHUB_REF_NAME#v}" --notes "Versión ${GITHUB_REF_NAME#v} del Dedsafio 4 Launcher."
+          fi
+          gh release view "$GITHUB_REF_NAME" --repo "$REPO" --json assets --jq '.assets[].name'

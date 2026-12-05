@@ -175,6 +175,15 @@ export const ADMIN_HTML = `<!DOCTYPE html>
         <textarea id="c-creators" placeholder="Nombre de Minecraft | Rol o descripción | https://enlace-a-su-canal"></textarea>
         <div class="help">Uno por línea: nombre de Minecraft, rol y enlace separados por |. El rol y el enlace son opcionales. Salen en la pestaña CREADORES con su cabeza de Minecraft.</div>
       </div>
+      <div class="card sect span2">
+        <h3>Orden de los grupos en JUGADORES</h3>
+        <div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          <div><div class="lbl">Primero</div><select id="c-ord-0"></select></div>
+          <div><div class="lbl">Segundo</div><select id="c-ord-1"></select></div>
+          <div><div class="lbl">Tercero</div><select id="c-ord-2"></select></div>
+        </div>
+        <div class="help">Si eliges el mismo grupo dos veces, el que falte se pone al final.</div>
+      </div>
       <div class="card sect">
         <h3>Jugadores invitados</h3>
         <textarea id="c-p-inv" placeholder="Nombre de Minecraft | Rol"></textarea>
@@ -184,6 +193,16 @@ export const ADMIN_HTML = `<!DOCTYPE html>
         <h3>Jugadores de paga</h3>
         <textarea id="c-p-paga" placeholder="Nombre de Minecraft | Rol"></textarea>
         <div class="help">Igual que los invitados. Salen en la pestaña JUGADORES del launcher, cada grupo por separado.</div>
+      </div>
+      <div class="card sect">
+        <h3>Nutrias de rol</h3>
+        <textarea id="c-n-rol" placeholder="Nombre de Minecraft | Rol"></textarea>
+        <div class="help">Salen en el grupo NUTRIAS con la etiqueta Nutria de rol. El rol de al lado es opcional.</div>
+      </div>
+      <div class="card sect">
+        <h3>Nutrias mod</h3>
+        <textarea id="c-n-mod" placeholder="Nombre de Minecraft | Rol"></textarea>
+        <div class="help">Salen en el grupo NUTRIAS con la etiqueta Nutria mod.</div>
       </div>
       <div class="card sect span2">
         <h3>Créditos del launcher</h3>
@@ -386,7 +405,15 @@ export const ADMIN_HTML = `<!DOCTYPE html>
     LINKS.forEach((k) => { $('c-l-' + k).value = c.links[k] || ''; });
     $('c-creators').value = c.creators.map((x) => [x.name, x.role, x.url].filter((v, i) => v || i === 0).join(' | ')).join('\\n');
     const pl = (g) => c.players.filter((x) => x.group === g).map((x) => [x.name, x.role].filter(Boolean).join(' | ')).join('\\n');
+    const GROUPS = [['nutria', 'Nutrias'], ['paga', 'Jugadores de paga'], ['invitado', 'Jugadores invitados']];
+    [0, 1, 2].forEach((i) => {
+      const sel = $('c-ord-' + i); sel.textContent = '';
+      GROUPS.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
+      sel.value = (c.playersOrder || [])[i] || GROUPS[i][0];
+    });
     $('c-p-inv').value = pl('invitado'); $('c-p-paga').value = pl('paga');
+    const nu = (k) => c.players.filter((x) => x.group === 'nutria' && x.nutria === k).map((x) => [x.name, x.role].filter(Boolean).join(' | ')).join('\\n');
+    $('c-n-rol').value = nu('rol'); $('c-n-mod').value = nu('mod');
     $('c-credits').value = c.credits.map((x) => [x.name, x.role, x.url].filter((v, i) => v || i === 0).join(' | ')).join('\\n');
     $('c-wl-on').checked = c.whitelist.enabled; $('c-wl-names').value = c.whitelist.names.join('\\n');
     $('c-admins').value = c.admins.join('\\n');
@@ -409,7 +436,8 @@ export const ADMIN_HTML = `<!DOCTYPE html>
       announcement: { text: annText, level: $('c-ann-level').value, id: annText ? (annText === lastAnn ? undefined : String(Date.now())) : '' },
       links,
       creators: lines($('c-creators').value).map((l) => { const [name, role, url] = l.split('|').map((x) => (x || '').trim()); return { name, role, url }; }),
-      players: [['invitado', 'c-p-inv'], ['paga', 'c-p-paga']].flatMap(([group, id]) => lines($(id).value).map((l) => { const [name, role] = l.split('|').map((x) => (x || '').trim()); return { name, role, group }; })),
+      players: [['invitado', 'c-p-inv'], ['paga', 'c-p-paga'], ['nutria', 'c-n-rol', 'rol'], ['nutria', 'c-n-mod', 'mod']].flatMap(([group, id, nutria]) => lines($(id).value).map((l) => { const [name, role] = l.split('|').map((x) => (x || '').trim()); return { name, role, group, nutria }; })),
+      playersOrder: [0, 1, 2].map((i) => $('c-ord-' + i).value),
       credits: lines($('c-credits').value).map((l) => { const [name, role, url] = l.split('|').map((x) => (x || '').trim()); return { name, role, url }; }),
       whitelist: { enabled: $('c-wl-on').checked, names: lines($('c-wl-names').value) },
       admins: lines($('c-admins').value),

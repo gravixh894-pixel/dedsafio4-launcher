@@ -224,6 +224,7 @@ const DEFAULT_CONFIG = {
   links: { discord: '', youtube: '', tiktok: '', kick: '', twitch: '', instagram: '', x: '' },
   creators: [],
   players: [],
+  playersOrder: ['nutria', 'paga', 'invitado'],
   credits: [],
   announcement: { id: '', text: '', level: 'info' },
   server: { address: '' },
@@ -251,8 +252,15 @@ function sanitizeConfig(c) {
       name: str(x && x.name, 16), role: str(x && x.role, 40), url: httpUrl(x && x.url),
     })).filter((x) => NAME_RE.test(x.name)),
     players: (Array.isArray(c.players) ? c.players : []).slice(0, 400).map((x) => ({
-      name: str(x && x.name, 16), role: str(x && x.role, 40), group: (x && x.group) === 'paga' ? 'paga' : 'invitado',
+      name: str(x && x.name, 16), role: str(x && x.role, 40),
+      group: ['paga', 'nutria'].includes(x && x.group) ? x.group : 'invitado',
+      ...((x && x.group) === 'nutria' ? { nutria: x.nutria === 'mod' ? 'mod' : 'rol' } : {}),
     })).filter((x) => NAME_RE.test(x.name)),
+    playersOrder: (() => {
+      const all = ['nutria', 'paga', 'invitado'];
+      const o = [...new Set((Array.isArray(c.playersOrder) ? c.playersOrder : []).filter((g) => all.includes(g)))];
+      return [...o, ...all.filter((g) => !o.includes(g))];
+    })(),
     credits: (Array.isArray(c.credits) ? c.credits : []).slice(0, 60).map((x) => ({
       name: str(x && x.name, 32), role: str(x && x.role, 60), url: httpUrl(x && x.url),
     })).filter((x) => x.name),

@@ -499,3 +499,10 @@ button.credit:hover { border-color: var(--gold); }
 .credit-role { margin-left: auto; font-family: 'Pixel', 'Body', sans-serif; font-size: 15px; letter-spacing: 1px; -webkit-font-smoothing: none; color: var(--gold); text-align: right; }
 .credit-name { font-family: 'Display'; font-weight: 700; font-size: 17px; }
 .credit img.studio { object-fit: contain; background: none; padding: 4px; image-rendering: auto; }
+.pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.pills .role-pill { margin-top: 0; }
+#group-nutria .group-title { color: #8fd3c8; }
+.creator.nutria-rol { border-color: rgba(143,211,200,0.35); }
+.creator.nutria-rol .tag-pill { color: #8fd3c8; border-color: rgba(143,211,200,0.45); background: rgba(143,211,200,0.08); }
+.creator.nutria-mod { border-color: rgba(154,140,255,0.4); }
+.creator.nutria-mod .tag-pill { color: #c9c2ff; border-color: rgba(154,140,255,0.5); background: rgba(154,140,255,0.1); }

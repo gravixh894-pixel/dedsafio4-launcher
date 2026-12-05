@@ -694,7 +694,7 @@ function renderCreators(list) {
 }
 
 const MC_NAME = /^[A-Za-z0-9_]{3,16}$/;
-function personCard(name, role, url, tag = 'button') {
+function personCard(name, role, url, tag = '') {
   const card = document.createElement(url ? 'button' : 'div');
   card.className = 'creator' + (url ? '' : ' nolink');
   const img = document.createElement('img');
@@ -704,7 +704,10 @@ function personCard(name, role, url, tag = 'button') {
   const box = document.createElement('div');
   const n = document.createElement('div'); n.className = 'creator-name'; n.textContent = name;
   box.appendChild(n);
-  if (role) { const r = document.createElement('span'); r.className = 'role-pill'; r.textContent = role.toUpperCase(); box.appendChild(r); }
+  const pills = document.createElement('div'); pills.className = 'pills';
+  if (tag) { const t = document.createElement('span'); t.className = 'role-pill tag-pill'; t.textContent = tag.toUpperCase(); pills.appendChild(t); }
+  if (role) { const r = document.createElement('span'); r.className = 'role-pill'; r.textContent = role.toUpperCase(); pills.appendChild(r); }
+  if (pills.children.length) box.appendChild(pills);
   if (url) card.addEventListener('click', () => api.openExternal(url));
   card.append(img, box);
   return card;
@@ -712,13 +715,25 @@ function personCard(name, role, url, tag = 'button') {
 
 function renderPlayers(list) {
   $('#nav-players').hidden = !list.length;
-  for (const g of ['paga', 'invitado']) {
-    const items = list.filter((p) => p.group === g);
+  const order = (community.cfg && community.cfg.playersOrder) || ['nutria', 'paga', 'invitado'];
+  const page = $('#page-players');
+  for (const g of order) {
+    const el = $(`#group-${g}`);
+    if (el) page.appendChild(el); // los reacomoda en el orden del panel
+  }
+  for (const g of ['paga', 'nutria', 'invitado']) {
+    const items = list.filter((p) => p.group === g)
+      .sort((a, b) => (g === 'nutria' ? (a.nutria === 'mod') - (b.nutria === 'mod') : 0));
     $(`#group-${g}`).hidden = !items.length;
     $(`#count-${g}`).textContent = items.length ? `· ${items.length}` : '';
     const grid = $(`#grid-${g}`);
     grid.textContent = '';
-    for (const p of items) grid.appendChild(personCard(p.name, p.role));
+    for (const p of items) {
+      const tag = g === 'nutria' ? (p.nutria === 'mod' ? 'Nutria mod' : 'Nutria de rol') : '';
+      const card = personCard(p.name, p.role, '', tag);
+      if (g === 'nutria') card.classList.add(p.nutria === 'mod' ? 'nutria-mod' : 'nutria-rol');
+      grid.appendChild(card);
+    }
   }
 }
 

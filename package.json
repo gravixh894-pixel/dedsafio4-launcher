@@ -1,6 +1,6 @@
 {
   "name": "dedsafio4-launcher",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Launcher oficial del evento Dedsafio 4 de LJJ Studios (Minecraft 1.21.1 + Fabric)",
   "main": "main.js",
   "scripts": {

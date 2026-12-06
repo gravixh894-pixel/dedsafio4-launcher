@@ -7,7 +7,7 @@ const [owner, repo] = String(launcher.updateRepo || '').split('/');
 module.exports = {
   appId: 'com.ljjstudios.dedsafio4launcher',
   productName: 'Dedsafio 4 Launcher',
-  files: ['main.js', 'preload.js', 'lib/**', 'src/**', 'assets/**', 'config/**', 'build/icon.png', 'package.json'],
+  files: ['main.js', 'preload.js', 'lib/**', 'src/**', 'assets/**', 'config/**', 'defaults/**', 'build/icon.png', 'package.json'],
   // Los mods van fuera del paquete .asar para que Java pueda leerlos.
   extraResources: [{ from: 'modpack', to: 'modpack', filter: ['*.jar'] }],
   directories: { output: 'dist', buildResources: 'build' },

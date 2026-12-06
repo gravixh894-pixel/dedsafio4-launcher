@@ -1,1 +1,24 @@
-{"mods": ["fabric-api","customskinloader","pehkui","h1E7sQNL","trashslot","balm","xaeros-minimap","plasmo-voice","explosive-enhancement","betterf3","cloth-config","cubes-without-borders","immersive-hotbar","yacl","immersive-ui","shatterbyte-lib","loot-beams-up","sodium","item-borders"]}
+{
+  "mods": [
+    "fabric-api",
+    "customskinloader",
+    "pehkui",
+    "h1E7sQNL",
+    "trashslot",
+    "balm",
+    "xaeros-minimap",
+    "plasmo-voice",
+    "explosive-enhancement",
+    "betterf3",
+    "cloth-config",
+    "cubes-without-borders",
+    "immersive-hotbar",
+    "yacl",
+    "immersive-ui",
+    "shatterbyte-lib",
+    "loot-beams-up",
+    "sodium",
+    "item-borders",
+    "xaeros-world-map"
+  ]
+}

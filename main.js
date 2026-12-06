@@ -2,18 +2,21 @@ const { app, BrowserWindow, ipcMain, shell, dialog, clipboard } = require('elect
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { Client } = require('minecraft-launcher-core');
 
 const config = require('./config/launcher.json');
-const { ensureJava } = require('./lib/java');
-const { ensureFabric } = require('./lib/fabric');
+// Lo pesado (Minecraft, Java, cuentas Microsoft) se carga cuando se usa por
+// primera vez, no al abrir el launcher.
+const ensureJava = (...a) => require('./lib/java').ensureJava(...a);
+const ensureFabric = (...a) => require('./lib/fabric').ensureFabric(...a);
 const { setupUpdater } = require('./lib/updater');
-const { loginMicrosoft, getAuthorization, getMinecraftToken } = require('./lib/auth');
+const loginMicrosoft = (...a) => require('./lib/auth').loginMicrosoft(...a);
+const getAuthorization = (...a) => require('./lib/auth').getAuthorization(...a);
+const getMinecraftToken = (...a) => require('./lib/auth').getMinecraftToken(...a);
 const skins = require('./lib/skins');
 const { createAccountsClient, seal: sealLjj, unseal: unsealLjj } = require('./lib/accounts');
-const { pingServer } = require('./lib/serverping');
+const pingServer = (...a) => require('./lib/serverping').pingServer(...a);
 const remote = require('./lib/remote');
-const { checkSystem } = require('./lib/system');
+const checkSystem = (...a) => require('./lib/system').checkSystem(...a);
 
 const isMac = process.platform === 'darwin';
 const GAME_DIR = path.join(app.getPath('appData'), config.gameFolderName);
@@ -31,7 +34,7 @@ const totalRamGb = Math.floor(os.totalmem() / 1024 ** 3);
 const defaults = {
   ramGb: Math.min(config.defaultRamGb, Math.max(2, totalRamGb - 2)),
   account: { type: 'offline', name: '' },
-  autoJoin: true,
+  autoJoin: false,
   closeOnLaunch: false,
   width: 1280,
   height: 720,
@@ -41,8 +44,17 @@ const defaults = {
 };
 
 function loadSettings() {
-  try { return { ...defaults, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; }
+  let s;
+  try { s = { ...defaults, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; }
   catch { return { ...defaults }; }
+  // JUGAR abre el menú de Minecraft: se apaga una sola vez la entrada directa
+  // que antes venía activada; si el jugador la vuelve a prender, se respeta.
+  if (!s.menuFirst) {
+    s.autoJoin = false;
+    s.menuFirst = true;
+    try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify(s, null, 2)); } catch { /* sin permiso */ }
+  }
+  return s;
 }
 function saveSettings(patch) {
   const next = { ...loadSettings(), ...patch };
@@ -79,7 +91,10 @@ function createWindow() {
     },
   });
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    win.show();
+    if (process.env.LAUNCHER_TIMING) { console.log(`READY ${Math.round(performance.now())}ms`); setTimeout(() => app.quit(), 300); }
+  });
 
   // Modo de captura para revisar el diseño: LAUNCHER_SNAPSHOT=archivo.png npm start
   if (process.env.LAUNCHER_SNAPSHOT) {
@@ -422,6 +437,7 @@ ipcMain.handle('game:launch', async () => {
       fs.mkdirSync(modsFolder, { recursive: true });
     }
 
+    const { Client } = require('minecraft-launcher-core');
     const launcher = new Client();
     const opts = {
       root: GAME_DIR,

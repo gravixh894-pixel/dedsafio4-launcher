@@ -199,6 +199,8 @@ export const ADMIN_HTML = `<!DOCTYPE html>
           <div><div class="lbl">Tercero</div><select id="c-ord-2"></select></div>
         </div>
         <div class="help">Si eliges el mismo grupo dos veces, el que falte se pone al final.</div>
+        <div class="lbl" style="margin-top:6px">Dentro de Nutrias, primero (a la izquierda) van</div>
+        <select id="c-nu-first" style="max-width:360px"><option value="rol">Nutrias de rol, después Nutrias mod</option><option value="mod">Nutrias mod, después Nutrias de rol</option></select>
       </div>
       <div class="card sect">
         <h3>Jugadores invitados</h3>
@@ -428,6 +430,7 @@ export const ADMIN_HTML = `<!DOCTYPE html>
       GROUPS.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
       sel.value = (c.playersOrder || [])[i] || GROUPS[i][0];
     });
+    $('c-nu-first').value = c.nutriasFirst || 'rol';
     $('c-p-inv').value = pl('invitado'); $('c-p-paga').value = pl('paga');
     const nu = (k) => c.players.filter((x) => x.group === 'nutria' && x.nutria === k).map((x) => [x.name, x.role].filter(Boolean).join(' | ')).join('\\n');
     $('c-n-rol').value = nu('rol'); $('c-n-mod').value = nu('mod');
@@ -509,6 +512,7 @@ export const ADMIN_HTML = `<!DOCTYPE html>
       roleStyles: [...$('rs-rows').children].map((r) => ({ role: r.querySelector('.r').value.trim(), color: r.querySelector('.c').value, icon: r.querySelector('.i').value })).filter((x) => x.role),
       players: [['invitado', 'c-p-inv'], ['paga', 'c-p-paga'], ['nutria', 'c-n-rol', 'rol'], ['nutria', 'c-n-mod', 'mod']].flatMap(([group, id, nutria]) => lines($(id).value).map((l) => { const [name, role] = l.split('|').map((x) => (x || '').trim()); return { name, role, group, nutria }; })),
       playersOrder: [0, 1, 2].map((i) => $('c-ord-' + i).value),
+      nutriasFirst: $('c-nu-first').value,
       credits: lines($('c-credits').value).map((l) => { const [name, role, url] = l.split('|').map((x) => (x || '').trim()); return { name, role, url }; }),
       whitelist: { enabled: $('c-wl-on').checked, names: lines($('c-wl-names').value) },
       admins: lines($('c-admins').value),

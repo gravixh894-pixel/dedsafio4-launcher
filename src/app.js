@@ -396,8 +396,24 @@ function updateSkinModeText() {
     ? 'Con tu cuenta de Microsoft la skin se sube a tu perfil y la ven todos, en cualquier servidor.'
     : 'Sin premium la skin se pone con tu nombre de jugador. El launcher instala el soporte de skins al darle a Jugar.';
 }
-function openSkins() {
+// El visor 3D (three.js, ~480 KB) se carga la primera vez que se abre Skins,
+// no al arrancar el launcher.
+function loadSkinview() {
+  if (window.skinview3d) return Promise.resolve();
+  if (!skinState.loadingViewer) {
+    skinState.loadingViewer = new Promise((resolve) => {
+      const sc = document.createElement('script');
+      sc.src = 'vendor/skinview3d.bundle.js';
+      sc.onload = resolve;
+      sc.onerror = () => { skinState.viewerFailed = true; resolve(); };
+      document.body.appendChild(sc);
+    });
+  }
+  return skinState.loadingViewer;
+}
+async function openSkins() {
   updateSkinModeText();
+  await loadSkinview();
   loadSkins();
 }
 
@@ -467,6 +483,15 @@ $('#apply-skin').addEventListener('click', async () => {
 // ---------- Jugar ----------
 $('#play-btn').addEventListener('click', async () => {
   if (state.busy) return;
+  if (upd.playMode === 'downloading') { toast('Se está descargando la versión nueva. En cuanto termine podrás actualizar y jugar.'); return; }
+  if (upd.playMode === 'ready' || upd.playMode === 'manual') {
+    try {
+      const r = await api.startUpdate();
+      if (r && r.state === 'restarting') { $('#play-label').textContent = 'REINICIANDO…'; setStatus('Instalando la actualización…', 100); }
+      if (r && r.state === 'opened') { toast('Se abrió la página de descarga. Instala la versión nueva encima de esta.'); playMode(null); }
+    } catch (err) { toast(cleanError(err), 'error'); }
+    return;
+  }
   if (!validateName()) { toast('Primero escribe un nombre válido.', 'error'); $('#player-name').focus(); return; }
   const offline = (state.settings.account || {}).type !== 'microsoft';
   if (ljjEnabled() && offline && !ljjLoggedIn()) {
@@ -507,6 +532,7 @@ api.onClosed((code) => {
   state.busy = false;
   $('#play-btn').disabled = false;
   $('#play-label').textContent = 'JUGAR';
+  if (upd.playMode) playMode(upd.playMode);
   syncVideo();
   setStatus(code === 0 ? 'Partida terminada. ¿Otra ronda?' : `Minecraft se cerró con código ${code}. Mira el registro en Ajustes.`, null);
   if (code !== 0 && code !== null) {
@@ -526,7 +552,32 @@ api.onLog((m) => {
 // En Windows la versión nueva se baja sola y se instala al cerrar el launcher;
 // el botón solo sirve para instalarla ya. En Mac abre la página de descarga.
 const upd = { info: null, clicked: false, readyShown: false };
+// ---------- Actualización en el botón JUGAR ----------
+// Mientras haya una versión nueva, el botón grande la muestra: primero el
+// progreso de descarga y luego ACTUALIZAR, que reinicia el launcher ya
+// actualizado. Así todos juegan con los mismos mods.
+const PLAY_ICON = $('#play-btn .play-icon').innerHTML;
+const UPDATE_ICON = '<path d="M8 1v9m0 0L4.5 6.5M8 10l3.5-3.5M2 12v3h12v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+function playMode(mode, percent) {
+  upd.playMode = mode;
+  if (state.busy) return; // en juego no se toca el botón
+  const btn = $('#play-btn');
+  const icon = btn.querySelector('.play-icon');
+  btn.classList.toggle('is-update', !!mode);
+  btn.classList.toggle('is-downloading', mode === 'downloading');
+  btn.style.setProperty('--dl', `${Math.max(0, Math.min(100, percent || 0))}%`);
+  icon.setAttribute('viewBox', mode ? '0 0 16 16' : '0 0 16 18');
+  icon.innerHTML = mode ? UPDATE_ICON : PLAY_ICON;
+  btn.disabled = false;
+  $('#play-label').textContent = mode === 'downloading' ? `ACTUALIZANDO ${Math.floor(percent || 0)}%`
+    : mode ? 'ACTUALIZAR' : 'JUGAR';
+}
+
 function renderUpdate(u) {
+  if (u.state === 'downloading') playMode('downloading', u.percent);
+  else if (u.state === 'ready') playMode('ready');
+  else if (u.state === 'available' && u.canSelfInstall === false) playMode('manual');
+  else if (u.state === 'error' && upd.playMode === 'downloading') playMode(null);
   const btn = $('#update-btn');
   const label = $('#update-label');
   if (u.version) upd.info = u;
@@ -753,7 +804,11 @@ function renderPlayers(list) {
   }
   for (const g of ['paga', 'nutria', 'invitado']) {
     const items = list.filter((p) => p.group === g)
-      .sort((a, b) => (g === 'nutria' ? (a.nutria === 'mod') - (b.nutria === 'mod') : 0));
+      .sort((a, b) => {
+        if (g !== 'nutria') return 0;
+        const first = (community.cfg && community.cfg.nutriasFirst) || 'rol';
+        return (a.nutria !== first) - (b.nutria !== first);
+      });
     $(`#group-${g}`).hidden = !items.length;
     $(`#count-${g}`).textContent = items.length ? `· ${items.length}` : '';
     const grid = $(`#grid-${g}`);

@@ -229,6 +229,7 @@ const DEFAULT_CONFIG = {
   roleStyles: [],
   players: [],
   playersOrder: ['nutria', 'paga', 'invitado'],
+  nutriasFirst: 'rol',
   credits: [],
   announcement: { id: '', text: '', level: 'info' },
   server: { address: '' },
@@ -273,6 +274,7 @@ function sanitizeConfig(c) {
       const o = [...new Set((Array.isArray(c.playersOrder) ? c.playersOrder : []).filter((g) => all.includes(g)))];
       return [...o, ...all.filter((g) => !o.includes(g))];
     })(),
+    nutriasFirst: c.nutriasFirst === 'mod' ? 'mod' : 'rol',
     credits: (Array.isArray(c.credits) ? c.credits : []).slice(0, 60).map((x) => ({
       name: str(x && x.name, 32), role: str(x && x.role, 60), url: httpUrl(x && x.url),
     })).filter((x) => x.name),

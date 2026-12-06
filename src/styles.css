@@ -517,3 +517,14 @@ button.credit:hover { border-color: var(--gold); }
 .pf-youtube { color: #fff; background: #e1162d; border-color: #ff4d5e; }
 .pf-twitch { color: #fff; background: #7b3ff2; border-color: #a27bff; }
 .pf-tiktok { color: #fff; background: #111; border-color: #25f4ee; box-shadow: inset -2px 0 0 #fe2c55; }
+
+/* ---------- Botón JUGAR en modo actualización ---------- */
+.play-btn.is-update { background: linear-gradient(180deg, #8fd36a, #5fae3f); color: #0b1408; box-shadow: 0 10px 30px rgba(95,174,63,0.35); }
+.play-btn.is-update:hover { filter: brightness(1.06); }
+.play-btn.is-downloading {
+  background: linear-gradient(90deg, #5fae3f var(--dl, 0%), #2b3a24 var(--dl, 0%));
+  color: #eaf6e2; cursor: progress;
+}
+.launch-card > .play-btn.is-update .play-label, .launch-card > .play-btn.is-downloading .play-label { font-size: 24px; letter-spacing: 2px; }
+.launch-card > .play-btn.is-downloading .play-label { font-size: 19px; letter-spacing: 1px; white-space: nowrap; }
+.launch-card > .play-btn.is-downloading .play-icon { display: none; }

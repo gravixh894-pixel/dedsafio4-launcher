@@ -319,7 +319,7 @@ ipcMain.handle('report:send', async (_e, note) => {
 });
 ipcMain.handle('report:copy', async (_e, note) => {
   const r = await buildReport(note);
-  clipboard.writeText(`Reporte Dedsafio 4 · ${r.username} · launcher ${r.version}\n${r.note}\n\n${r.system}\n\n${r.log}`);
+  clipboard.writeText(`Reporte Peaksafio 1 · ${r.username} · launcher ${r.version}\n${r.note}\n\n${r.system}\n\n${r.log}`);
   return true;
 });
 
@@ -463,7 +463,7 @@ ipcMain.handle('game:launch', async () => {
     launcher.on('debug', (m) => send('log', m));
     launcher.on('data', (m) => {
       send('log', m);
-      if (/Setting user:|Backend library|LWJGL/.test(m)) report({ stage: 'running', text: '¡Dedsafio en marcha!', percent: 100 });
+      if (/Setting user:|Backend library|LWJGL/.test(m)) report({ stage: 'running', text: '¡Peaksafio en marcha!', percent: 100 });
     });
     launcher.on('close', (code) => {
       running = false;

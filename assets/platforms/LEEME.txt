@@ -1,0 +1,11 @@
+Logos de las plataformas de los creadores.
+
+Pon aquí el logo oficial de cada plataforma como PNG cuadrado con fondo
+transparente (por ejemplo 64×64), con estos nombres exactos:
+
+  kick.png   youtube.png   tiktok.png   twitch.png
+
+Los logos oficiales se bajan de la página de marca de cada plataforma
+(busca "Kick brand assets", "YouTube brand resources", "TikTok brand
+guidelines", "Twitch brand assets"). Si falta alguno, el launcher usa el
+ícono genérico de transmisión con el color de la plataforma.

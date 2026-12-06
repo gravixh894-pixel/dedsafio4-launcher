@@ -40,7 +40,7 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" $FILES --repo "$REPO" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" $FILES --repo "$REPO" --title "${GITHUB_REF_NAME#v}" --notes "Versión ${GITHUB_REF_NAME#v} del Dedsafio 4 Launcher."
+            gh release create "$GITHUB_REF_NAME" $FILES --repo "$REPO" --title "${GITHUB_REF_NAME#v}" --notes "Versión ${GITHUB_REF_NAME#v} de Peaksafio 1 Launcher."
           fi
           gh release view "$GITHUB_REF_NAME" --repo "$REPO" --json assets --jq '.assets[].name'
 

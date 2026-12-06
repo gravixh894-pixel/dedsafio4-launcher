@@ -103,7 +103,7 @@ export const ADMIN_HTML = `<!DOCTYPE html>
 
 <div id="app" class="wrap" hidden>
   <div class="top">
-    <div><span class="badge">LJJ ACCOUNTS</span><h1>Panel del Dedsafio 4</h1></div>
+    <div><span class="badge">LJJ ACCOUNTS</span><h1>Panel de Peaksafio 1</h1></div>
     <button class="btn" id="exit">Salir del panel</button>
   </div>
   <nav class="tabs">
@@ -223,9 +223,9 @@ export const ADMIN_HTML = `<!DOCTYPE html>
         <div class="help">Salen en el grupo NUTRIAS con la etiqueta Nutria mod.</div>
       </div>
       <div class="card sect span2">
-        <h3>Créditos del launcher</h3>
-        <textarea id="c-credits" placeholder="Nombre | Rol | https://enlace (opcional)"></textarea>
-        <div class="help">Quienes hicieron el launcher, uno por línea. Si el nombre es de Minecraft sale con su cabeza. Salen en la pestaña CRÉDITOS.</div>
+        <h3>Créditos: el equipo de LJJ Studios</h3>
+        <textarea id="c-credits" placeholder="Nombre | Qué hizo (ej: Construcción) | https://enlace (opcional)"></textarea>
+        <div class="help">Quienes participaron en hacer Peaksafio 1 (organización, construcción, mods, edición, launcher…), uno por línea. Si el nombre es de Minecraft sale con su cabeza. Salen en la pestaña CRÉDITOS.</div>
       </div>
       <div class="card sect">
         <h3>Lista blanca</h3>

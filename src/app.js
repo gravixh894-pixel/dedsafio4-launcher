@@ -709,7 +709,7 @@ function renderCountdown() {
     chip.title = `${ev.label} · ${new Date(start).toLocaleString('es-CO', { dateStyle: 'full', timeStyle: 'short' })}`;
   } else if (start) {
     chip.classList.add('live');
-    $('#event-label').textContent = 'DEDSAFIO 4';
+    $('#event-label').textContent = 'PEAKSAFIO 1';
     $('#event-time').textContent = 'EN CURSO';
     chip.title = '';
     clearInterval(community.countdown);
@@ -739,6 +739,13 @@ function renderCreators(list) {
       const p = document.createElement('span');
       p.className = `platform-pill pf-${cr.platform}`;
       p.innerHTML = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M4.2 4.2a5.4 5.4 0 0 0 0 7.6l1-1a4 4 0 0 1 0-5.6zm7.6 0-1 1a4 4 0 0 1 0 5.6l1 1a5.4 5.4 0 0 0 0-7.6z"/></svg>';
+      // Si en assets/platforms/ está el logo oficial de la plataforma (ej. kick.png),
+      // se usa ese en vez del ícono genérico.
+      const logo = new Image();
+      logo.className = 'platform-logo';
+      logo.alt = '';
+      logo.onload = () => { p.querySelector('svg')?.replaceWith(logo); };
+      logo.src = `../assets/platforms/${cr.platform}.png`;
       p.append(PLATFORM_NAMES[cr.platform]);
       meta.appendChild(p);
     }

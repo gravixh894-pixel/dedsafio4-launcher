@@ -54,7 +54,7 @@ public class LjjAccountsServer implements DedicatedServerModInitializer {
         public String kickWrongIp = "Este nombre está protegido por LJJ Accounts.\nAbre el launcher del Dedsafio 4, inicia sesión y vuelve a entrar.";
         public String kickNoAccount = "Necesitas una cuenta LJJ para entrar.\nCréala en el launcher del Dedsafio 4.";
         public String kickServiceDown = "No se pudo comprobar tu cuenta LJJ.\nIntenta de nuevo en un minuto.";
-        public String kickNotWhitelisted = "No estás en la lista de jugadores del Dedsafio 4.\nSi crees que es un error, avisa a LJJ Studios.";
+        public String kickNotWhitelisted = "No estás en la lista de jugadores de Peaksafio 1.\nSi crees que es un error, avisa a LJJ Studios.";
     }
 
     @Override

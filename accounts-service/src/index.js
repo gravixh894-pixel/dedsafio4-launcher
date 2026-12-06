@@ -1,4 +1,4 @@
-// LJJ Accounts — cuentas para jugadores no premium del Dedsafio 4.
+// LJJ Accounts — cuentas para jugadores no premium de Peaksafio 1.
 //
 // El launcher registra e inicia sesión aquí; cada inicio de sesión guarda la
 // IP desde la que se jugó. El mod del servidor pregunta en /v1/verify si el

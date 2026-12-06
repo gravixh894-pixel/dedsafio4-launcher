@@ -1,22 +1,16 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const { Client } = require('minecraft-launcher-core');
 
 const config = require('./config/launcher.json');
-// Lo pesado (Minecraft, Java, cuentas Microsoft) se carga cuando se usa por
-// primera vez, no al abrir el launcher.
-const ensureJava = (...a) => require('./lib/java').ensureJava(...a);
-const ensureFabric = (...a) => require('./lib/fabric').ensureFabric(...a);
+const { ensureJava } = require('./lib/java');
+const { ensureFabric } = require('./lib/fabric');
 const { setupUpdater } = require('./lib/updater');
-const loginMicrosoft = (...a) => require('./lib/auth').loginMicrosoft(...a);
-const getAuthorization = (...a) => require('./lib/auth').getAuthorization(...a);
-const getMinecraftToken = (...a) => require('./lib/auth').getMinecraftToken(...a);
+const { loginMicrosoft, getAuthorization, getMinecraftToken } = require('./lib/auth');
 const skins = require('./lib/skins');
 const { createAccountsClient, seal: sealLjj, unseal: unsealLjj } = require('./lib/accounts');
-const pingServer = (...a) => require('./lib/serverping').pingServer(...a);
-const remote = require('./lib/remote');
-const checkSystem = (...a) => require('./lib/system').checkSystem(...a);
 
 const isMac = process.platform === 'darwin';
 const GAME_DIR = path.join(app.getPath('appData'), config.gameFolderName);
@@ -34,7 +28,7 @@ const totalRamGb = Math.floor(os.totalmem() / 1024 ** 3);
 const defaults = {
   ramGb: Math.min(config.defaultRamGb, Math.max(2, totalRamGb - 2)),
   account: { type: 'offline', name: '' },
-  autoJoin: false,
+  autoJoin: true,
   closeOnLaunch: false,
   width: 1280,
   height: 720,
@@ -44,17 +38,8 @@ const defaults = {
 };
 
 function loadSettings() {
-  let s;
-  try { s = { ...defaults, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; }
+  try { return { ...defaults, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; }
   catch { return { ...defaults }; }
-  // JUGAR abre el menú de Minecraft: se apaga una sola vez la entrada directa
-  // que antes venía activada; si el jugador la vuelve a prender, se respeta.
-  if (!s.menuFirst) {
-    s.autoJoin = false;
-    s.menuFirst = true;
-    try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify(s, null, 2)); } catch { /* sin permiso */ }
-  }
-  return s;
 }
 function saveSettings(patch) {
   const next = { ...loadSettings(), ...patch };
@@ -91,10 +76,7 @@ function createWindow() {
     },
   });
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
-  win.once('ready-to-show', () => {
-    win.show();
-    if (process.env.LAUNCHER_TIMING) { console.log(`READY ${Math.round(performance.now())}ms`); setTimeout(() => app.quit(), 300); }
-  });
+  win.once('ready-to-show', () => win.show());
 
   // Modo de captura para revisar el diseño: LAUNCHER_SNAPSHOT=archivo.png npm start
   if (process.env.LAUNCHER_SNAPSHOT) {
@@ -120,13 +102,7 @@ function createWindow() {
   });
 }
 
-// Últimas líneas del juego, para los reportes de error.
-const gameLog = [];
 function send(channel, payload) {
-  if (channel === 'log') {
-    gameLog.push(...String(payload).trimEnd().split('\n'));
-    if (gameLog.length > 1500) gameLog.splice(0, gameLog.length - 1500);
-  }
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 const report = (p) => send('status', p);
@@ -184,22 +160,6 @@ ipcMain.handle('ljj:register', async (_e, { username, email, password }) => save
 ipcMain.handle('ljj:login', async (_e, { login, password }) => saveLjjSession(
   await ljj.login(String(login || '').trim(), String(password || ''))
 ));
-// Al abrir el launcher: comprueba que la sesión guardada siga valiendo (la
-// cuenta pudo borrarse o cerrarse desde el panel) y de paso renueva la IP.
-ipcMain.handle('ljj:refresh', async () => {
-  const s = loadSettings();
-  const token = s.ljj && unsealLjj(s.ljj.token);
-  if (!ljj.enabled || !token) return publicSettings(s);
-  try {
-    const res = await ljj.session(token);
-    const patch = { ljj: { username: res.username, token: s.ljj.token } };
-    if (s.account.type !== 'microsoft') patch.account = { type: 'offline', name: res.username };
-    return publicSettings(saveSettings(patch));
-  } catch (err) {
-    if (err.status === 401) return publicSettings(saveSettings({ ljj: { username: s.ljj.username, token: null } }));
-    return publicSettings(s); // sin internet: se deja como estaba
-  }
-});
 ipcMain.handle('ljj:logout', async () => {
   const s = loadSettings();
   const token = s.ljj && unsealLjj(s.ljj.token);
@@ -223,114 +183,6 @@ async function ensureLjjSession(settings) {
     }
     throw err;
   }
-}
-
-// ---------- Config remota (se edita desde el panel admin) ----------
-const REMOTE_CACHE = path.join(app.getPath('userData'), 'remote-config.json');
-let remoteConfig = null;
-function readRemoteCache() {
-  try { return JSON.parse(fs.readFileSync(REMOTE_CACHE, 'utf8')); } catch { return null; }
-}
-async function fetchRemoteConfig() {
-  if (!config.accountsUrl) return null;
-  try {
-    remoteConfig = await remote.call(config.accountsUrl, 'v1/launcher-config');
-    fs.writeFileSync(REMOTE_CACHE, JSON.stringify(remoteConfig));
-  } catch {
-    remoteConfig = remoteConfig || readRemoteCache(); // sin internet: lo último que se vio
-  }
-  return remoteConfig;
-}
-// La IP del panel manda; si está vacía se usa la de config/launcher.json.
-const serverAddress = () => (remoteConfig && remoteConfig.server && remoteConfig.server.address) || config.serverAddress || '';
-
-ipcMain.handle('remote:config', async () => {
-  const cfg = await fetchRemoteConfig();
-  return { config: cfg, serverAddress: serverAddress() };
-});
-
-ipcMain.handle('server:ping', async () => {
-  const address = serverAddress();
-  if (!address) return { configured: false };
-  try { return { configured: true, address, ...(await pingServer(address)) }; }
-  catch (err) { return { configured: true, address, online: false, error: err.message }; }
-});
-
-ipcMain.handle('open:external', (_e, url) => {
-  if (typeof url === 'string' && /^https:\/\/[^\s]+$/i.test(url)) return shell.openExternal(url);
-});
-
-ipcMain.handle('admin:open', () => {
-  if (config.accountsUrl) return shell.openExternal(config.accountsUrl.replace(/\/+$/, '') + '/admin');
-});
-
-ipcMain.handle('system:check', () => checkSystem());
-
-// Borra lo descargado de Minecraft y Fabric (no toca mundos, capturas ni
-// ajustes). Al darle a JUGAR se vuelve a descargar limpio.
-ipcMain.handle('game:repair', async () => {
-  if (running) throw new Error('Cierra Minecraft antes de reparar.');
-  const targets = ['versions', 'libraries', path.join('assets', 'indexes'), 'natives', '.sin-mods'];
-  for (const t of targets) {
-    fs.rmSync(path.join(GAME_DIR, t), { recursive: true, force: true, maxRetries: 3 });
-  }
-  return true;
-});
-
-function readTail(file, max) {
-  try {
-    const stat = fs.statSync(file);
-    const fd = fs.openSync(file, 'r');
-    const len = Math.min(stat.size, max);
-    const buf = Buffer.alloc(len);
-    fs.readSync(fd, buf, 0, len, stat.size - len);
-    fs.closeSync(fd);
-    return buf.toString('utf8');
-  } catch { return ''; }
-}
-async function buildReport(note) {
-  const sys = await checkSystem();
-  const s = loadSettings();
-  const crashDir = path.join(GAME_DIR, 'crash-reports');
-  let crash = '';
-  try {
-    const last = fs.readdirSync(crashDir).filter((f) => f.endsWith('.txt'))
-      .map((f) => ({ f, t: fs.statSync(path.join(crashDir, f)).mtimeMs })).sort((a, b) => b.t - a.t)[0];
-    if (last && Date.now() - last.t < 6 * 3600e3) crash = readTail(path.join(crashDir, last.f), 40000);
-  } catch { /* sin crash reports */ }
-  const system = [
-    `Sistema: ${sys.os}`, `CPU: ${sys.cpu}`, `Gráfica: ${sys.gpu}`,
-    `RAM: ${sys.ramGb} GB (libre ${sys.freeGb} GB) · asignada al juego ${s.ramGb} GB`,
-    `Ventana: ${s.fullscreen ? 'pantalla completa' : `${s.width}x${s.height}`} · Cuenta: ${(s.account || {}).type}`,
-  ].join('\n');
-  const log = [
-    crash && '== CRASH REPORT ==\n' + crash,
-    '== LATEST.LOG ==\n' + (readTail(path.join(GAME_DIR, 'logs', 'latest.log'), 50000) || '(vacío)'),
-    '== LAUNCHER ==\n' + gameLog.slice(-400).join('\n'),
-  ].filter(Boolean).join('\n\n');
-  const username = (s.ljj && s.ljj.username) || (s.account || {}).name || '';
-  return { username, version: app.getVersion(), note: String(note || '').slice(0, 1000), system, log };
-}
-
-ipcMain.handle('report:send', async (_e, note) => {
-  if (!config.accountsUrl) throw new Error('Los reportes no están configurados en este launcher.');
-  const r = await remote.call(config.accountsUrl, 'v1/report', { method: 'POST', body: await buildReport(note), timeout: 20000 });
-  return r.id;
-});
-ipcMain.handle('report:copy', async (_e, note) => {
-  const r = await buildReport(note);
-  clipboard.writeText(`Reporte Peaksafio 1 · ${r.username} · launcher ${r.version}\n${r.note}\n\n${r.system}\n\n${r.log}`);
-  return true;
-});
-
-// Opciones del juego que pone el organizador desde el panel. Solo se escriben
-// si el jugador nunca ha abierto el juego (no existe options.txt).
-function applyPresetOptions() {
-  const text = remoteConfig && remoteConfig.options;
-  const file = path.join(GAME_DIR, 'options.txt');
-  if (!text || fs.existsSync(file)) return;
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => /^[A-Za-z0-9_.]+:.*/.test(l));
-  if (lines.length) fs.writeFileSync(file, lines.join('\n') + '\n');
 }
 
 // ---------- Skins ----------
@@ -395,11 +247,6 @@ ipcMain.on('window:control', (_e, action) => {
   if (action === 'minimize') win.minimize();
   if (action === 'maximize') (win.isMaximized() ? win.unmaximize() : win.maximize());
   if (action === 'close') win.close();
-  if (action === 'reload') {
-    // Recarga la interfaz y vuelve a buscar actualizaciones.
-    win.webContents.once('did-finish-load', () => setTimeout(() => updater.check(), 1500));
-    win.webContents.reload();
-  }
 });
 
 ipcMain.handle('game:launch', async () => {
@@ -412,9 +259,6 @@ ipcMain.handle('game:launch', async () => {
     const settings = await ensureLjjSession(loadSettings());
     const { user, refreshed } = await getAuthorization(settings.account);
     saveSettings({ account: refreshed });
-
-    await fetchRemoteConfig();
-    try { applyPresetOptions(); } catch (err) { send('log', `[Opciones] ${err.message}`); }
 
     const javaPath = await ensureJava(path.join(GAME_DIR, 'runtime'), report);
     const custom = await ensureFabric(GAME_DIR, config.minecraftVersion, config.fabricLoader, report);
@@ -437,7 +281,6 @@ ipcMain.handle('game:launch', async () => {
       fs.mkdirSync(modsFolder, { recursive: true });
     }
 
-    const { Client } = require('minecraft-launcher-core');
     const launcher = new Client();
     const opts = {
       root: GAME_DIR,
@@ -452,8 +295,8 @@ ipcMain.handle('game:launch', async () => {
       ],
       overrides: { maxSockets: 8 },
     };
-    if (settings.autoJoin && serverAddress()) {
-      opts.quickPlay = { type: 'multiplayer', identifier: serverAddress() };
+    if (settings.autoJoin && config.serverAddress) {
+      opts.quickPlay = { type: 'multiplayer', identifier: config.serverAddress };
     }
 
     launcher.on('progress', (e) => {
@@ -463,7 +306,7 @@ ipcMain.handle('game:launch', async () => {
     launcher.on('debug', (m) => send('log', m));
     launcher.on('data', (m) => {
       send('log', m);
-      if (/Setting user:|Backend library|LWJGL/.test(m)) report({ stage: 'running', text: '¡Peaksafio en marcha!', percent: 100 });
+      if (/Setting user:|Backend library|LWJGL/.test(m)) report({ stage: 'running', text: '¡Dedsafio en marcha!', percent: 100 });
     });
     launcher.on('close', (code) => {
       running = false;

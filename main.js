@@ -339,7 +339,7 @@ function applyPresetOptions() {
 // Archivos que pone el organizador (carpeta defaults/: config de mods y
 // resourcepacks). Se copian a cada jugador si le faltan. Al subir este número
 // se vuelven a aplicar una vez a todos, aunque ya los tengan.
-const CONFIG_DEFAULTS_VERSION = 2;
+const CONFIG_DEFAULTS_VERSION = 3;
 // Resource packs de defaults/resourcepacks que se activan solos.
 const FORCED_PACKS = ['Peaksafio.zip'];
 function applyDefaultConfigs() {

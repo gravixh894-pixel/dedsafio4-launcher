@@ -6,7 +6,6 @@
     "h1E7sQNL",
     "trashslot",
     "balm",
-    "xaeros-minimap",
     "plasmo-voice",
     "explosive-enhancement",
     "betterf3",
@@ -21,6 +20,7 @@
     "item-borders",
     "xaeros-world-map",
     "macaws-furniture",
-    "pick-up-notifier"
-    ]
+    "pick-up-notifier",
+    "worldedit"
+  ]
 }

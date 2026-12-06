@@ -336,15 +336,16 @@ function applyPresetOptions() {
   if (lines.length) fs.writeFileSync(file, lines.join('\n') + '\n');
 }
 
-// Configuración de mods que pone el organizador (carpeta defaults/config).
-// Se copia a cada jugador si le falta el archivo. Al subir este número se
-// vuelve a aplicar una vez a todos, aunque ya lo tengan.
-const CONFIG_DEFAULTS_VERSION = 1;
+// Archivos que pone el organizador (carpeta defaults/: config de mods y
+// resourcepacks). Se copian a cada jugador si le faltan. Al subir este número
+// se vuelven a aplicar una vez a todos, aunque ya los tengan.
+const CONFIG_DEFAULTS_VERSION = 2;
+// Resource packs de defaults/resourcepacks que se activan solos.
+const FORCED_PACKS = ['Peaksafio.zip'];
 function applyDefaultConfigs() {
-  const src = path.join(__dirname, 'defaults', 'config');
-  const dst = path.join(GAME_DIR, 'config');
+  const src = path.join(__dirname, 'defaults');
   if (!fs.existsSync(src)) return;
-  const marker = path.join(dst, '.peaksafio-defaults');
+  const marker = path.join(GAME_DIR, 'config', '.peaksafio-defaults');
   let applied = 0;
   try { applied = Number(fs.readFileSync(marker, 'utf8')) || 0; } catch { /* primera vez */ }
   const force = applied < CONFIG_DEFAULTS_VERSION;
@@ -352,14 +353,37 @@ function applyDefaultConfigs() {
     for (const name of fs.readdirSync(path.join(src, rel))) {
       const r = path.join(rel, name);
       if (fs.statSync(path.join(src, r)).isDirectory()) { walk(r); continue; }
-      const out = path.join(dst, r);
-      if (!force && fs.existsSync(out)) continue;
+      const out = path.join(GAME_DIR, r);
+      // Los resource packs se actualizan siempre; la config solo si falta o en un cambio de versión.
+      const isPack = r.startsWith('resourcepacks');
+      if (!force && !isPack && fs.existsSync(out)) continue;
       fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, fs.readFileSync(path.join(src, r)));
     }
   };
   walk('');
-  if (force) { fs.mkdirSync(dst, { recursive: true }); fs.writeFileSync(marker, String(CONFIG_DEFAULTS_VERSION)); }
+  if (force) {
+    enablePacks();
+    fs.mkdirSync(path.dirname(marker), { recursive: true });
+    fs.writeFileSync(marker, String(CONFIG_DEFAULTS_VERSION));
+  }
+}
+// Activa los resource packs del evento en options.txt (arriba de todo).
+function enablePacks() {
+  const file = path.join(GAME_DIR, 'options.txt');
+  let lines = [];
+  try { lines = fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch { /* aún no existe */ }
+  const i = lines.findIndex((l) => l.startsWith('resourcePacks:'));
+  let packs = ['vanilla', 'fabric'];
+  if (i >= 0) { try { packs = JSON.parse(lines[i].slice('resourcePacks:'.length)); } catch { /* formato raro */ } }
+  for (const p of FORCED_PACKS) {
+    const id = `file/${p}`;
+    packs = packs.filter((x) => x !== id);
+    packs.push(id);
+  }
+  const line = `resourcePacks:${JSON.stringify(packs)}`;
+  if (i >= 0) lines[i] = line; else lines.unshift(line);
+  fs.writeFileSync(file, lines.filter((l, n) => l || n < lines.length - 1).join('\n') + '\n');
 }
 
 // ---------- Skins ----------

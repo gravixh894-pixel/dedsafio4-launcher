@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "ljj-crafts",
+  "version": "${version}",
+  "name": "LJJ Crafts",
+  "description": "Panel para activar o desactivar los crafteos de cualquier mod con /crafts. Va en el servidor y en el juego de los jugadores.",
+  "authors": [
+    "LJJ Studios"
+  ],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/ljj-crafts/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.ljjstudios.crafts.LjjCrafts"
+    ],
+    "client": [
+      "com.ljjstudios.crafts.client.LjjCraftsClient"
+    ]
+  },
+  "mixins": [
+    "ljj-crafts.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

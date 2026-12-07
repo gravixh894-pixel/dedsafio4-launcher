@@ -7,3 +7,5 @@ server-mod/build/
 server-mod/.gradle/
 modpack/*--*.jar
 dist-mods/
+crafts-mod/build/
+crafts-mod/.gradle/

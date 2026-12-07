@@ -1,0 +1,30 @@
+# Compila el mod LJJ Crafts (panel /crafts) cada vez que cambia su código.
+# El .jar queda en la ejecución, en "Artifacts" (ljj-crafts).
+name: Compilar LJJ Crafts
+
+on:
+  push:
+    paths: ['crafts-mod/**', '.github/workflows/crafts-mod.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: crafts-mod
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle build --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ljj-crafts
+          path: crafts-mod/build/libs/ljj-crafts-*.jar
+          if-no-files-found: error

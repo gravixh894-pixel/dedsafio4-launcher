@@ -3,6 +3,10 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 
+// Los datos del jugador (sesión, skins, ajustes) siguen en la carpeta de
+// siempre aunque el launcher haya cambiado de nombre.
+app.setPath('userData', path.join(app.getPath('appData'), 'Dedsafio 4 Launcher'));
+
 const config = require('./config/launcher.json');
 // Lo pesado (Minecraft, Java, cuentas Microsoft) se carga cuando se usa por
 // primera vez, no al abrir el launcher.

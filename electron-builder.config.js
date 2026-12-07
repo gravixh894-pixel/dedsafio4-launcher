@@ -6,7 +6,10 @@ const [owner, repo] = String(launcher.updateRepo || '').split('/');
 
 module.exports = {
   appId: 'com.ljjstudios.dedsafio4launcher',
-  productName: 'Dedsafio 4 Launcher',
+  productName: 'Peaksafio 1 Launcher',
+  // El .exe conserva su nombre de antes para que las actualizaciones
+  // reemplacen el mismo programa y no dejen accesos directos rotos.
+  executableName: 'Dedsafio 4 Launcher',
   files: ['main.js', 'preload.js', 'lib/**', 'src/**', 'assets/**', 'config/**', 'defaults/**', 'build/icon.png', 'package.json'],
   // Los mods ya no van dentro del instalador: el launcher los descarga aparte
   // (ver lib/mods.js y .github/workflows/mods.yml).
@@ -15,9 +18,24 @@ module.exports = {
   win: { target: [{ target: 'nsis', arch: ['x64'] }], icon: 'build/icon.png' },
   nsis: {
     oneClick: false,
-    allowToChangeInstallationDirectory: true,
-    shortcutName: 'Dedsafio 4',
-    artifactName: 'Dedsafio4-Launcher-Setup-${version}.${ext}',
+    // Sin pantalla de elegir carpeta: así todo el instalador queda negro.
+    allowToChangeInstallationDirectory: false,
+    shortcutName: 'Peaksafio 1',
+    uninstallDisplayName: 'Peaksafio 1 Launcher',
+    artifactName: 'Peaksafio1-Launcher-Setup-${version}.${ext}',
+    // Diseño del instalador: negro con barra naranja (build/installer.nsh),
+    // imagen lateral, encabezado e iconos.
+    include: 'build/installer.nsh',
+    installerSidebar: 'build/installerSidebar.bmp',
+    uninstallerSidebar: 'build/installerSidebar.bmp',
+    installerHeader: 'build/installerHeader.bmp',
+    installerIcon: 'build/installerIcon.ico',
+    uninstallerIcon: 'build/installerIcon.ico',
+    language: '3082',
+    installerLanguages: ['es_ES'],
+    createDesktopShortcut: true,
+    createStartMenuShortcut: true,
+    runAfterFinish: true,
   },
   mac: {
     // dmg para instalar a mano; zip lo usa el sistema de actualizaciones.
@@ -29,8 +47,8 @@ module.exports = {
     identity: '-',
     hardenedRuntime: false,
     gatekeeperAssess: false,
-    artifactName: 'Dedsafio4-Launcher-${version}-${arch}.${ext}',
+    artifactName: 'Peaksafio1-Launcher-${version}-${arch}.${ext}',
   },
-  dmg: { artifactName: 'Dedsafio4-Launcher-${version}-${arch}.${ext}' },
+  dmg: { artifactName: 'Peaksafio1-Launcher-${version}-${arch}.${ext}' },
   linux: { target: ['AppImage'], icon: 'build/icon.png' },
 };

@@ -6,3 +6,4 @@ Thumbs.db
 server-mod/build/
 server-mod/.gradle/
 modpack/*--*.jar
+dist-mods/

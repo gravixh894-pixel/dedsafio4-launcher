@@ -20,8 +20,11 @@ const checkSystem = (...a) => require('./lib/system').checkSystem(...a);
 
 const isMac = process.platform === 'darwin';
 const GAME_DIR = path.join(app.getPath('appData'), config.gameFolderName);
-// Mods del evento: viajan dentro del launcher y son la única carpeta de mods
-// que ve Minecraft. La carpeta mods normal del jugador no se usa.
+// Mods del evento: se descargan aparte (lib/mods.js) a una carpeta propia, que
+// es la única que ve Minecraft. La carpeta mods normal del jugador no se usa.
+const MODS_DIR = path.join(GAME_DIR, 'mods-evento');
+const MODS_URL = `https://github.com/${config.updateRepo}/releases/download/${config.modsTag || 'mods'}/mods.json`;
+// Mods que traían dentro los launchers viejos, o modpack/ al probar con "npm start".
 const MODPACK_DIR = app.isPackaged ? path.join(process.resourcesPath, 'modpack') : path.join(__dirname, 'modpack');
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
 const library = new skins.SkinLibrary(path.join(app.getPath('userData'), 'skins'));
@@ -274,6 +277,8 @@ ipcMain.handle('game:repair', async () => {
   for (const t of targets) {
     fs.rmSync(path.join(GAME_DIR, t), { recursive: true, force: true, maxRetries: 3 });
   }
+  // Obliga a revisar de nuevo cada mod (sin volver a bajar los que están bien).
+  fs.rmSync(path.join(MODS_DIR, require('./lib/mods').CACHE), { force: true });
   return true;
 });
 
@@ -455,6 +460,32 @@ ipcMain.on('window:control', (_e, action) => {
   }
 });
 
+// Deja al día los mods del evento y devuelve la carpeta que debe usar Fabric.
+async function prepareMods() {
+  const { syncMods, hasJars } = require('./lib/mods');
+  // Probando en tu PC con "npm start": usa modpack/ tal cual.
+  if (!app.isPackaged && hasJars(MODPACK_DIR)) return MODPACK_DIR;
+  try {
+    const r = await syncMods({
+      url: MODS_URL,
+      dir: MODS_DIR,
+      onProgress: (text, percent) => report({ stage: 'mods', text, percent }),
+      log: (m) => send('log', m),
+    });
+    send('log', `[Mods] ${r.total} mods al día (${r.downloaded} descargados).`);
+    return MODS_DIR;
+  } catch (err) {
+    send('log', `[Mods] ${err.message}`);
+    // Sin internet: se juega con los mods que ya tenía.
+    if (hasJars(MODS_DIR)) {
+      report({ stage: 'mods', text: 'No se pudieron revisar los mods; usando los que ya tienes.', percent: 100 });
+      return MODS_DIR;
+    }
+    if (hasJars(MODPACK_DIR)) return MODPACK_DIR;
+    throw new Error(`No se pudieron descargar los mods del evento. Revisa tu internet y vuelve a darle a JUGAR. (${err.message})`);
+  }
+}
+
 ipcMain.handle('game:launch', async () => {
   if (running) throw new Error('El juego ya está abierto.');
   running = true;
@@ -482,14 +513,7 @@ ipcMain.handle('game:launch', async () => {
       }
     }
 
-    // Si el launcher viene sin mods, Fabric apunta a una carpeta vacía propia,
-    // así tampoco se cargan mods puestos a mano en la carpeta normal.
-    let modsFolder = MODPACK_DIR;
-    const hasMods = fs.existsSync(MODPACK_DIR) && fs.readdirSync(MODPACK_DIR).some((f) => f.endsWith('.jar'));
-    if (!hasMods) {
-      modsFolder = path.join(GAME_DIR, '.sin-mods');
-      fs.mkdirSync(modsFolder, { recursive: true });
-    }
+    const modsFolder = await prepareMods();
 
     const { Client } = require('minecraft-launcher-core');
     const launcher = new Client();

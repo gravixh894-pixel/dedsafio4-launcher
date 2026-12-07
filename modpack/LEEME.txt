@@ -1,11 +1,12 @@
 Aquí van los mods del Dedsafio 4.
 
-Todo .jar que pongas en esta carpeta viaja dentro del launcher y es lo único
-que carga Minecraft. Los jugadores no tienen que instalar nada.
+Los mods ya NO viajan dentro del launcher. Cada vez que subes un cambio en
+esta carpeta a GitHub, se publica solo (workflow "Publicar mods") y los
+jugadores lo reciben la próxima vez que le den JUGAR. Solo se descarga lo que
+cambió. No hace falta sacar una versión nueva del launcher.
 
 - Mods de Modrinth: agrega su nombre corto (el de la URL de Modrinth) a
-  modrinth.json. GitHub los descarga solo al publicar cada versión, así que
-  no hace falta bajarlos ni ponerlos aquí a mano.
+  modrinth.json. El launcher los baja directo de Modrinth.
 - Mods propios (por ejemplo Meteors): copia el .jar aquí.
 
 No pongas a mano un .jar de un mod que ya esté en modrinth.json: quedaría

@@ -1,11 +1,12 @@
 {
   "name": "dedsafio4-launcher",
-  "version": "1.0.31",
+  "version": "1.0.32",
   "description": "Launcher oficial del evento Dedsafio 4 de LJJ Studios (Minecraft 1.21.1 + Fabric)",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "mods": "node tools/fetch-mods.js",
+    "mods:manifest": "node tools/fetch-mods.js --manifest",
     "dist": "electron-builder --config electron-builder.config.js --publish never",
     "dist:win": "electron-builder --config electron-builder.config.js --win --publish never",
     "dist:mac": "electron-builder --config electron-builder.config.js --mac --publish never",

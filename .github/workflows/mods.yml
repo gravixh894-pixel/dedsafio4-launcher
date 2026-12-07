@@ -1,0 +1,59 @@
+# Publica los mods del evento cada vez que cambian (modpack/), sin sacar una
+# versión nueva del launcher.
+#
+# Sube al release "mods" la lista mods.json y tus mods propios (.jar de
+# modpack/). Los mods de Modrinth no se suben: el launcher los baja directo de
+# Modrinth. Los jugadores reciben los cambios la próxima vez que le den JUGAR.
+name: Publicar mods
+
+on:
+  push:
+    branches: [main]
+    paths: ['modpack/**', 'tools/fetch-mods.js', 'config/launcher.json', '.github/workflows/mods.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: mods
+  cancel-in-progress: false
+
+jobs:
+  mods:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Armar la lista de mods
+        run: node tools/fetch-mods.js --manifest
+      - name: Subir al release "mods"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          REPO=$(node -p "require('./config/launcher.json').updateRepo")
+          TAG=$(node -p "require('./config/launcher.json').modsTag || 'mods'")
+          # "prerelease" y "latest=false" para que el actualizador del launcher
+          # nunca lo confunda con una versión nueva del launcher.
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$REPO" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Mods del evento" --notes "Lo usa el launcher para descargar los mods. No lo borres."
+          fi
+          # Primero los .jar y al final la lista, para que la lista nunca
+          # apunte a un archivo que todavía no subió.
+          if ls dist-mods/*.jar >/dev/null 2>&1; then
+            gh release upload "$TAG" dist-mods/*.jar --repo "$REPO" --clobber
+          fi
+          gh release upload "$TAG" dist-mods/mods.json --repo "$REPO" --clobber
+          # Borra del release los mods propios que ya quitaste de modpack/.
+          for a in $(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name'); do
+            if [ ! -f "dist-mods/$a" ]; then
+              echo "Quitando $a"
+              gh release delete-asset "$TAG" "$a" --repo "$REPO" -y
+            fi
+          done
+          gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[] | "\(.name)  \(.size / 1048576 | floor) MB"'

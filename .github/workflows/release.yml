@@ -22,8 +22,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Descargar mods de Modrinth
-        run: npm run mods
       - name: Compilar el instalador
         run: npx electron-builder --config electron-builder.config.js --win --publish never
         env:
@@ -42,35 +40,4 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" $FILES --repo "$REPO" --title "${GITHUB_REF_NAME#v}" --notes "Versión ${GITHUB_REF_NAME#v} de Peaksafio 1 Launcher."
           fi
-          gh release view "$GITHUB_REF_NAME" --repo "$REPO" --json assets --jq '.assets[].name'
-
-  # Versión para Mac (Apple Silicon e Intel). Va aparte y después de Windows:
-  # si el Mac de GitHub tarda o falla, la actualización de Windows ya salió.
-  mac:
-    needs: build
-    runs-on: macos-latest
-    timeout-minutes: 45
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Descargar mods de Modrinth
-        run: npm run mods
-      - name: Compilar para Mac
-        run: npx electron-builder --config electron-builder.config.js --mac --publish never
-      - name: Subir a Releases
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-        run: |
-          set -e
-          ls -la dist
-          FILES=$(ls dist/*.dmg dist/*.zip dist/latest-mac.yml)
-          REPO=$(node -p "require('./config/launcher.json').updateRepo")
-          gh release upload "$GITHUB_REF_NAME" $FILES --repo "$REPO" --clobber
           gh release view "$GITHUB_REF_NAME" --repo "$REPO" --json assets --jq '.assets[].name'

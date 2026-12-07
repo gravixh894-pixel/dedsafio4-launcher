@@ -8,8 +8,8 @@ module.exports = {
   appId: 'com.ljjstudios.dedsafio4launcher',
   productName: 'Dedsafio 4 Launcher',
   files: ['main.js', 'preload.js', 'lib/**', 'src/**', 'assets/**', 'config/**', 'defaults/**', 'build/icon.png', 'package.json'],
-  // Los mods van fuera del paquete .asar para que Java pueda leerlos.
-  extraResources: [{ from: 'modpack', to: 'modpack', filter: ['*.jar'] }],
+  // Los mods ya no van dentro del instalador: el launcher los descarga aparte
+  // (ver lib/mods.js y .github/workflows/mods.yml).
   directories: { output: 'dist', buildResources: 'build' },
   publish: [{ provider: 'github', owner, repo, releaseType: 'release' }],
   win: { target: [{ target: 'nsis', arch: ['x64'] }], icon: 'build/icon.png' },

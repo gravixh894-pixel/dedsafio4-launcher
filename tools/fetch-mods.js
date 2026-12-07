@@ -106,6 +106,17 @@ async function download(resolved) {
   }
 }
 
+// Mods grandes (más de 100 MB, GitHub no los deja en el código): se suben a
+// mano al release "mods" y se anotan en modpack/grandes.json. GitHub los baja a
+// dist-big/ antes de correr este script.
+const BIG_DIR = path.join(ROOT, 'dist-big');
+function bigJars() {
+  const file = path.join(DIR, 'grandes.json');
+  if (!fs.existsSync(file)) return [];
+  const data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+  return (data.mods || []).map((m) => String(m).trim()).filter(Boolean);
+}
+
 function manifest(resolved) {
   const tag = config.modsTag || 'mods';
   const base = `https://github.com/${config.updateRepo}/releases/download/${tag}/`;
@@ -123,6 +134,16 @@ function manifest(resolved) {
     const size = fs.statSync(path.join(DIR, name)).size;
     console.log(`✓ ${asset} (mod propio, ${(size / 1024 ** 2).toFixed(1)} MB)`);
     mods.push({ file: asset, url: base + encodeURIComponent(asset), sha1: sha1(path.join(DIR, name)), size });
+  }
+
+  for (const name of bigJars()) {
+    const file = path.join(BIG_DIR, name);
+    if (!fs.existsSync(file)) {
+      throw new Error(`${name} está en grandes.json pero no está subido al release "${tag}". Súbelo primero.`);
+    }
+    const size = fs.statSync(file).size;
+    console.log(`✓ ${name} (mod grande, desde el release, ${(size / 1024 ** 2).toFixed(1)} MB)`);
+    mods.push({ file: name, url: base + encodeURIComponent(name), sha1: sha1(file), size });
   }
 
   const names = new Set();

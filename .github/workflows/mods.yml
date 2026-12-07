@@ -3,7 +3,9 @@
 #
 # Sube al release "mods" la lista mods.json y tus mods propios (.jar de
 # modpack/). Los mods de Modrinth no se suben: el launcher los baja directo de
-# Modrinth. Los jugadores reciben los cambios la próxima vez que le den JUGAR.
+# Modrinth. Los mods grandes (más de 100 MB) se suben a mano al release y se
+# anotan en modpack/grandes.json. Los jugadores reciben los cambios la próxima
+# vez que le den JUGAR.
 name: Publicar mods
 
 on:
@@ -27,6 +29,22 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Bajar los mods grandes del release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p dist-big
+          [ -f modpack/grandes.json ] || exit 0
+          REPO=$(node -p "require('./config/launcher.json').updateRepo")
+          TAG=$(node -p "require('./config/launcher.json').modsTag || 'mods'")
+          for f in $(node -p "(JSON.parse(require('fs').readFileSync('modpack/grandes.json','utf8').replace(/^\uFEFF/,'')).mods || []).join(' ')"); do
+            echo "Bajando $f"
+            gh release download "$TAG" --repo "$REPO" --pattern "$f" --dir dist-big \
+              || { echo "::error::$f está en grandes.json pero no está subido al release $TAG"; exit 1; }
+          done
+          ls -la dist-big
       - name: Armar la lista de mods
         run: node tools/fetch-mods.js --manifest
       - name: Subir al release "mods"
@@ -51,7 +69,7 @@ jobs:
           gh release upload "$TAG" dist-mods/mods.json --repo "$REPO" --clobber
           # Borra del release los mods propios que ya quitaste de modpack/.
           for a in $(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name'); do
-            if [ ! -f "dist-mods/$a" ]; then
+            if [ ! -f "dist-mods/$a" ] && [ ! -f "dist-big/$a" ]; then
               echo "Quitando $a"
               gh release delete-asset "$TAG" "$a" --repo "$REPO" -y
             fi

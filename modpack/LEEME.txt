@@ -8,6 +8,14 @@ cambió. No hace falta sacar una versión nueva del launcher.
 - Mods de Modrinth: agrega su nombre corto (el de la URL de Modrinth) a
   modrinth.json. El launcher los baja directo de Modrinth.
 - Mods propios (por ejemplo Meteors): copia el .jar aquí.
+- Mods de MÁS de 100 MB (por ejemplo Peaksafio): GitHub no los deja aquí.
+    1. Súbelos a mano al release "Mods del evento" en GitHub (Releases ->
+       Mods del evento -> editar -> arrastrar el archivo -> Update release).
+    2. Escribe su nombre en grandes.json.
+    3. Guarda tu copia en una carpeta dentro de modpack/, por ejemplo
+       "mods grandes" (GitHub ignora las carpetas de aquí).
+  Al cambiar de versión, sube la nueva al release y cambia el nombre en
+  grandes.json. La vieja se borra sola del release.
 
 No pongas a mano un .jar de un mod que ya esté en modrinth.json: quedaría
 duplicado y Minecraft no abriría.

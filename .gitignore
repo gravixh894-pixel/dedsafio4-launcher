@@ -9,3 +9,8 @@ modpack/*--*.jar
 dist-mods/
 crafts-mod/build/
 crafts-mod/.gradle/
+dist-big/
+modpack/grandes/
+modpackgrande/
+# Cualquier carpeta dentro de modpack/ (para guardar los mods grandes)
+modpack/*/

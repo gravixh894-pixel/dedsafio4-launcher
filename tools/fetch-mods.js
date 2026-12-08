@@ -5,6 +5,11 @@
 // En la lista sirve el nombre corto de la dirección de Modrinth
 // (modrinth.com/mod/<nombre>) o el código del proyecto (ej. h1E7sQNL).
 //
+// Versiones fijas: en "versions" de modrinth.json se puede fijar la versión
+// de cualquier mod (también de los que entran solos como dependencia), con el
+// nombre del archivo o el número de versión. Un mod fijado NO se actualiza
+// solo: para actualizarlo, cambia o borra su línea en "versions".
+//
 // Uso:
 //   npm run mods           Descarga los mods a modpack/ (para probar en tu PC
 //                          con "npm start").
@@ -38,6 +43,7 @@ async function getJson(url) {
 // Devuelve [{ slug, version, file }] con todos los mods y sus dependencias.
 async function resolve() {
   const mc = config.minecraftVersion;
+  const pins = list.versions || {};
   const q = `game_versions=${encodeURIComponent(JSON.stringify([mc]))}&loaders=${encodeURIComponent(JSON.stringify(['fabric']))}`;
   const queue = list.mods.map((m) => ({ ref: String(m).trim(), from: null }));
   const done = new Set(); // ids de proyecto ya resueltos
@@ -57,11 +63,22 @@ async function resolve() {
     done.add(project.id);
 
     const versions = await getJson(`https://api.modrinth.com/v2/project/${project.id}/version?${q}`);
-    const version = versions.find((v) => v.version_type === 'release') || versions[0];
-    const file = version && (version.files.find((f) => f.primary) || version.files[0]);
+    const pin = pins[project.slug] || pins[project.id];
+    let version, file;
+    if (pin) {
+      version = versions.find((v) => v.version_number === pin || v.files.some((f) => f.filename === pin));
+      if (!version) {
+        console.error(`✗ ${project.title} (${project.slug}): no encontré la versión fijada "${pin}" para Fabric ${mc}`);
+        failed = true; continue;
+      }
+      file = version.files.find((f) => f.filename === pin) || version.files.find((f) => f.primary) || version.files[0];
+    } else {
+      version = versions.find((v) => v.version_type === 'release') || versions[0];
+      file = version && (version.files.find((f) => f.primary) || version.files[0]);
+    }
     if (!file) { console.error(`✗ ${project.title} (${project.slug}): no tiene versión para Fabric ${mc}`); failed = true; continue; }
 
-    out.push({ slug: project.slug, version: version.version_number, file, from });
+    out.push({ slug: project.slug, version: version.version_number + (pin ? ' (fija)' : ''), file, from });
     for (const dep of version.dependencies || []) {
       if (dep.dependency_type === 'required' && dep.project_id && !done.has(dep.project_id)) {
         queue.push({ ref: dep.project_id, from: project.title });

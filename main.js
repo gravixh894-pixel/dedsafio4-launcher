@@ -337,6 +337,26 @@ ipcMain.handle('report:copy', async (_e, note) => {
 
 // Opciones del juego que pone el organizador desde el panel. Solo se escriben
 // si el jugador nunca ha abierto el juego (no existe options.txt).
+// Deja `servidor=<address>` en config/custommenu.properties (el resto del
+// archivo queda igual). El mod lo lee al abrir el juego.
+function setCustomMenuServer(address) {
+  const file = path.join(GAME_DIR, 'config', 'custommenu.properties');
+  let lines = [];
+  try { lines = fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch { /* aún no existe */ }
+  const line = `servidor=${address.replace(/\\/g, '\\\\').replace(/:/g, '\\:')}`;
+  const i = lines.findIndex((l) => /^\s*servidor\s*[=:\s]/.test(l));
+  if (i >= 0) {
+    if (lines[i] === line) return;
+    lines[i] = line;
+  } else {
+    while (lines.length && lines[lines.length - 1] === '') lines.pop();
+    lines.push(line);
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, lines.join('\n') + '\n');
+  send('log', `[Menú] JUGAR → ${address}`);
+}
+
 function applyPresetOptions() {
   const text = remoteConfig && remoteConfig.options;
   const file = path.join(GAME_DIR, 'options.txt');
@@ -518,6 +538,12 @@ ipcMain.handle('game:launch', async () => {
       } catch (err) {
         send('log', `[Servidores] ${err.message}`);
       }
+    }
+
+    // El botón JUGAR del menú de Peaksafio (mod Custom Menu) entra a la IP de
+    // config/custommenu.properties: se deja la del panel, para todos.
+    if (address) {
+      try { setCustomMenuServer(address); } catch (err) { send('log', `[Menú] ${err.message}`); }
     }
 
     const javaPath = await ensureJava(path.join(GAME_DIR, 'runtime'), report);

@@ -5,7 +5,7 @@
   "minecraftVersion": "1.21.1",
   "fabricLoader": "latest",
   "gameFolderName": ".dedsafio4",
-  "serverAddress": "",
+  "serverAddress": "104.128.51.91:25614",
   "updateRepo": "gravixh894-pixel/dedsafio4-launcher",
   "modsTag": "mods",
   "accountsUrl": "https://ljj-accounts.ljjstudios.workers.dev",

@@ -505,6 +505,21 @@ ipcMain.handle('game:launch', async () => {
     try { applyPresetOptions(); } catch (err) { send('log', `[Opciones] ${err.message}`); }
     try { applyDefaultConfigs(); } catch (err) { send('log', `[Config] ${err.message}`); }
 
+    // La IP que pusieron los admins en el panel también queda guardada en el
+    // menú Multijugador (servers.dat), así a todos se les actualiza.
+    const address = serverAddress();
+    if (address) {
+      try {
+        const prev = settings.lastServerAddress;
+        if (require('./lib/servers').ensureServer(GAME_DIR, config.name, address, prev)) {
+          send('log', `[Servidores] ${config.name} → ${address}`);
+        }
+        if (prev !== address) saveSettings({ lastServerAddress: address });
+      } catch (err) {
+        send('log', `[Servidores] ${err.message}`);
+      }
+    }
+
     const javaPath = await ensureJava(path.join(GAME_DIR, 'runtime'), report);
     const custom = await ensureFabric(GAME_DIR, config.minecraftVersion, config.fabricLoader, report);
 

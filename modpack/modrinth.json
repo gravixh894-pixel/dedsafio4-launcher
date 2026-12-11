@@ -50,7 +50,8 @@
     "packet-fixer",
     "vics-point-blank",
     "modern-decorations-mod",
-    "hide-experimental-warning"
+    "hide-experimental-warning",
+    "geckolib"
   ],
   "versions": {
     "architectury-api": "architectury-13.0.12-fabric.jar",
@@ -117,6 +118,7 @@
     "modern-decorations-mod": "mdm-3.1-fabric-1.21.1.jar",
     "not-enough-animations": "notenoughanimations-fabric-1.12.4-mc1.21.1.jar",
     "packet-fixer": "packetfixer-fabric-1.4.1-1.21-to-1.21.1.jar",
-    "vics-point-blank": "pointblank-fabric-1.21-2.2.0.jar"
+    "vics-point-blank": "pointblank-fabric-1.21-2.2.0.jar",
+    "geckolib": "geckolib-fabric-1.21.1-4.9.6.jar"
   }
 }

@@ -45,7 +45,12 @@
     "immersive-furniture",
     "macaws-doors",
     "macaws-holidays",
-    "lettermod"
+    "lettermod",
+    "not-enough-animations",
+    "packet-fixer",
+    "vics-point-blank",
+    "modern-decorations-mod",
+    "hide-experimental-warning"
   ],
   "versions": {
     "architectury-api": "architectury-13.0.12-fabric.jar",
@@ -107,6 +112,11 @@
     "trashslot": "trashslot-fabric-1.21.1-21.1.11.jar",
     "worldedit": "worldedit-mod-7.3.8.jar",
     "xaeros-world-map": "xaeroworldmap-fabric-1.21.1-1.47.0.jar",
-    "yacl": "yet_another_config_lib_v3-3.8.2+1.21.1-fabric.jar"
+    "yacl": "yet_another_config_lib_v3-3.8.2+1.21.1-fabric.jar",
+    "hide-experimental-warning": "hideexperimentalwarning-1.21.1-1.2.jar",
+    "modern-decorations-mod": "mdm-26.9-fabric-1.21.1.jar",
+    "not-enough-animations": "notenoughanimations-fabric-1.12.4-mc1.21.1.jar",
+    "packet-fixer": "packetfixer-fabric-1.4.1-1.21-to-1.21.1.jar",
+    "vics-point-blank": "pointblank-fabric-1.21-2.2.0.jar
   }
 }

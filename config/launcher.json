@@ -1,18 +1,18 @@
 {
-  "name": "Dedsafio 4",
+  "name": "Peaksafio 1",
   "studio": "LJJ Studios",
-  "season": "Temporada 4",
+  "season": "Temporada 1",
   "minecraftVersion": "1.21.1",
   "fabricLoader": "latest",
   "gameFolderName": ".dedsafio4",
-  "serverAddress": "",
+  "serverAddress": "104.128.51.91:25614",
   "updateRepo": "gravixh894-pixel/dedsafio4-launcher",
   "accountsUrl": "https://ljj-accounts.ljjstudios.workers.dev",
   "defaultRamGb": 6,
   "news": [
     {
       "tag": "EVENTO",
-      "text": "Prepara tu equipo: el Dedsafio 4 está por comenzar."
+      "text": "Prepara tu equipo: el Peaksafio 1 está por comenzar."
     },
     {
       "tag": "LAUNCHER",

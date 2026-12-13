@@ -339,6 +339,28 @@ ipcMain.handle('report:copy', async (_e, note) => {
 // si el jugador nunca ha abierto el juego (no existe options.txt).
 // Deja `servidor=<address>` en config/custommenu.properties (el resto del
 // archivo queda igual). El mod lo lee al abrir el juego.
+// BadOptimizations guarda el color del cielo y la luz y los recalcula cada
+// tantos ticks; con los cambios de cielo de Peaksafio eso hace parpadear el
+// cielo. Se apagan solo esas cachés (el resto de sus optimizaciones sigue).
+const BADOPT_OFF = ['enable_sky_color_caching', 'enable_sky_angle_caching', 'enable_lightmap_caching'];
+function fixBadOptimizations() {
+  const file = path.join(GAME_DIR, 'config', 'badoptimizations.txt');
+  let lines = [];
+  try { lines = fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch { /* aún no existe */ }
+  let changed = false;
+  for (const key of BADOPT_OFF) {
+    const line = `${key}: false`;
+    const i = lines.findIndex((l) => new RegExp(`^\\s*${key}\\s*[:=]`).test(l));
+    if (i >= 0) { if (lines[i].trim() !== line) { lines[i] = line; changed = true; } }
+    else { while (lines.length && lines[lines.length - 1] === '') lines.pop(); lines.push(line); changed = true; }
+  }
+  if (!changed) return;
+  while (lines.length && lines[lines.length - 1] === '') lines.pop();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, lines.join('\n') + '\n');
+  send('log', '[Cielo] BadOptimizations: cachés del cielo apagadas');
+}
+
 function setCustomMenuServer(address) {
   const file = path.join(GAME_DIR, 'config', 'custommenu.properties');
   let lines = [];
@@ -524,6 +546,7 @@ ipcMain.handle('game:launch', async () => {
     await fetchRemoteConfig();
     try { applyPresetOptions(); } catch (err) { send('log', `[Opciones] ${err.message}`); }
     try { applyDefaultConfigs(); } catch (err) { send('log', `[Config] ${err.message}`); }
+    try { fixBadOptimizations(); } catch (err) { send('log', `[Cielo] ${err.message}`); }
 
     // La IP que pusieron los admins en el panel también queda guardada en el
     // menú Multijugador (servers.dat), así a todos se les actualiza.

@@ -8,6 +8,10 @@
   "serverAddress": "104.128.51.91:25614",
   "updateRepo": "gravixh894-pixel/dedsafio4-launcher",
   "accountsUrl": "https://ljj-accounts.ljjstudios.workers.dev",
+  "discord": {
+    "launcherClientId": "",
+    "gameClientId": ""
+  },
   "defaultRamGb": 6,
   "news": [
     {

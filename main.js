@@ -21,6 +21,8 @@ const { createAccountsClient, seal: sealLjj, unseal: unsealLjj } = require('./li
 const pingServer = (...a) => require('./lib/serverping').pingServer(...a);
 const remote = require('./lib/remote');
 const checkSystem = (...a) => require('./lib/system').checkSystem(...a);
+// Estado de Discord: "Jugando LJJ Client" en el launcher y "Jugando Peaksafio 1" en el juego.
+const presence = require('./lib/discord').createPresence({ ...(config.discord || {}), log: (m) => console.log(m) });
 
 const isMac = process.platform === 'darwin';
 const GAME_DIR = path.join(app.getPath('appData'), config.gameFolderName);
@@ -613,6 +615,7 @@ ipcMain.handle('game:launch', async () => {
     });
     launcher.on('close', (code) => {
       running = false;
+      presence.launcher();
       send('game:closed', code);
       if (win && !win.isDestroyed()) { win.show(); win.focus(); }
     });
@@ -621,6 +624,7 @@ ipcMain.handle('game:launch', async () => {
     const proc = await launcher.launch(opts);
     if (!proc) throw new Error('Minecraft no pudo iniciar. Revisa el registro.');
     report({ stage: 'running', text: 'Abriendo Minecraft…', percent: 100 });
+    presence.game();
     if (settings.closeOnLaunch) win.hide();
     return true;
   } catch (err) {
@@ -641,8 +645,10 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
   app.whenReady().then(() => {
     createWindow();
+    presence.launcher();
     win.webContents.once('did-finish-load', () => setTimeout(() => updater.check(), 2500));
   });
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   app.on('window-all-closed', () => { if (!isMac || !running) app.quit(); });
+  app.on('before-quit', () => presence.stop());
 }

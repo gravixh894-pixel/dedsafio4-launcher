@@ -49,7 +49,12 @@ jobs:
         run: |
           set -e
           ls -la dist
-          FILES=$(ls dist/*.exe dist/*.exe.blockmap dist/latest.yml)
+          # Instalador chiquito para Discord: el .exe web y el paquete .7z que baja al
+          # instalarse. Se sube también con un nombre fijo, así este enlace siempre da
+          # la última versión: https://github.com/<repo>/releases/latest/download/LJJ-Client-Instalador.exe
+          ls -la dist/nsis-web
+          cp dist/nsis-web/*.exe dist/LJJ-Client-Instalador.exe
+          FILES=$(ls dist/*.exe dist/*.exe.blockmap dist/latest.yml dist/nsis-web/*.7z)
           REPO=$(node -p "require('./config/launcher.json').updateRepo")
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" $FILES --repo "$REPO" --clobber

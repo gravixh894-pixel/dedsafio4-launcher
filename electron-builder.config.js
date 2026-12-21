@@ -15,7 +15,11 @@ module.exports = {
   // (ver lib/mods.js y .github/workflows/mods.yml).
   directories: { output: 'dist', buildResources: 'build' },
   publish: [{ provider: 'github', owner, repo, releaseType: 'release' }],
-  win: { target: [{ target: 'nsis', arch: ['x64'] }], icon: 'build/icon.png' },
+  // nsis: instalador completo (~120 MB), el que usan las actualizaciones automáticas.
+  // nsis-web: instalador chiquito (~1 MB) para mandar por Discord; al abrirlo baja
+  // el resto del launcher desde el release de GitHub (queda en dist/nsis-web/).
+  win: { target: [{ target: 'nsis', arch: ['x64'] }, { target: 'nsis-web', arch: ['x64'] }], icon: 'build/icon.png' },
+  nsisWeb: { artifactName: 'LJJ-Client-Web-Setup-${version}.${ext}' },
   nsis: {
     oneClick: false,
     // Sin pantalla de elegir carpeta: así todo el instalador queda negro.

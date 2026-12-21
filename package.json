@@ -1,6 +1,6 @@
 {
   "name": "dedsafio4-launcher",
-  "version": "1.0.37",
+  "version": "1.0.38",
   "description": "LJJ Client: launcher oficial del evento Peaksafio 1 de LJJ Studios (Minecraft 1.21.1 + Fabric)",
   "main": "main.js",
   "scripts": {

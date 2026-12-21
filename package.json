@@ -1,7 +1,7 @@
 {
   "name": "dedsafio4-launcher",
-  "version": "1.0.36",
-  "description": "Launcher oficial del evento Peaksafio 1 de LJJ Studios (Minecraft 1.21.1 + Fabric)",
+  "version": "1.0.37",
+  "description": "LJJ Client: launcher oficial del evento Peaksafio 1 de LJJ Studios (Minecraft 1.21.1 + Fabric)",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -25,6 +25,6 @@
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0"
   },
-  "productName": "Peaksafio 1 Launcher",
+  "productName": "LJJ Client",
   "private": true
 }

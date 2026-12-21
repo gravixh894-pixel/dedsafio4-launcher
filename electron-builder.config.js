@@ -6,7 +6,7 @@ const [owner, repo] = String(launcher.updateRepo || '').split('/');
 
 module.exports = {
   appId: 'com.ljjstudios.dedsafio4launcher',
-  productName: 'Peaksafio 1 Launcher',
+  productName: 'LJJ Client',
   // El .exe conserva su nombre de antes para que las actualizaciones
   // reemplacen el mismo programa y no dejen accesos directos rotos.
   executableName: 'Dedsafio 4 Launcher',
@@ -20,9 +20,9 @@ module.exports = {
     oneClick: false,
     // Sin pantalla de elegir carpeta: así todo el instalador queda negro.
     allowToChangeInstallationDirectory: false,
-    shortcutName: 'Peaksafio 1',
-    uninstallDisplayName: 'Peaksafio 1 Launcher',
-    artifactName: 'Peaksafio1-Launcher-Setup-${version}.${ext}',
+    shortcutName: 'LJJ Client',
+    uninstallDisplayName: 'LJJ Client',
+    artifactName: 'LJJ-Client-Setup-${version}.${ext}',
     // Diseño del instalador: negro con barra naranja (build/installer.nsh),
     // imagen lateral, encabezado e iconos.
     include: 'build/installer.nsh',
@@ -47,8 +47,8 @@ module.exports = {
     identity: '-',
     hardenedRuntime: false,
     gatekeeperAssess: false,
-    artifactName: 'Peaksafio1-Launcher-${version}-${arch}.${ext}',
+    artifactName: 'LJJ-Client-${version}-${arch}.${ext}',
   },
-  dmg: { artifactName: 'Peaksafio1-Launcher-${version}-${arch}.${ext}' },
+  dmg: { artifactName: 'LJJ-Client-${version}-${arch}.${ext}' },
   linux: { target: ['AppImage'], icon: 'build/icon.png' },
 };

@@ -44,8 +44,8 @@ InstProgressFlags smooth
 ; ---------- Bienvenida ----------
 !macro customWelcomePage
   !ifndef BUILD_UNINSTALLER
-    !define MUI_WELCOMEPAGE_TITLE "Bienvenido a Peaksafio 1"
-    !define MUI_WELCOMEPAGE_TEXT "Vamos a instalar el launcher oficial de Peaksafio 1.$\r$\n$\r$\nCon él vas a tener Minecraft, los mods y todo lo del evento listo para jugar.$\r$\n$\r$\nPresiona Siguiente para continuar."
+    !define MUI_WELCOMEPAGE_TITLE "Bienvenido a LJJ Client"
+    !define MUI_WELCOMEPAGE_TEXT "Vamos a instalar LJJ Client, el launcher oficial de Peaksafio 1.$\r$\n$\r$\nCon él vas a tener Minecraft, los mods y todo lo del evento listo para jugar.$\r$\n$\r$\nPresiona Siguiente para continuar."
     !define MUI_PAGE_CUSTOMFUNCTION_SHOW peakWelcomeShow
     !insertmacro MUI_PAGE_WELCOME
     Function peakWelcomeShow
@@ -89,9 +89,9 @@ InstProgressFlags smooth
 !macro customFinishPage
   !ifndef BUILD_UNINSTALLER
     !define MUI_FINISHPAGE_TITLE "¡Listo para jugar!"
-    !define MUI_FINISHPAGE_TEXT "Peaksafio 1 Launcher quedó instalado.$\r$\n$\r$\nPresiona Terminar para cerrar este asistente."
+    !define MUI_FINISHPAGE_TEXT "LJJ Client quedó instalado.$\r$\n$\r$\nPresiona Terminar para cerrar este asistente."
     !define MUI_FINISHPAGE_RUN
-    !define MUI_FINISHPAGE_RUN_TEXT "Abrir Peaksafio 1 ahora"
+    !define MUI_FINISHPAGE_RUN_TEXT "Abrir LJJ Client ahora"
     !define MUI_FINISHPAGE_RUN_FUNCTION peakStartApp
     !define MUI_PAGE_CUSTOMFUNCTION_SHOW peakFinishShow
     !insertmacro MUI_PAGE_FINISH

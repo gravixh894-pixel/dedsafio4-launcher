@@ -84,7 +84,7 @@ function createWindow() {
     minWidth: 1080,
     minHeight: 700,
     backgroundColor: '#0d0907',
-    title: `${config.name} Launcher`,
+    title: `LJJ Client v${app.getVersion()}`,
     icon: path.join(__dirname, 'build', 'icon.png'),
     frame: isMac,
     titleBarStyle: isMac ? 'hiddenInset' : undefined,

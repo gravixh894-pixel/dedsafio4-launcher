@@ -13,6 +13,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      solo_mac:
+        description: 'Solo Mac (sube el instalador de Mac al release de la versión actual, sin recompilar Windows)'
+        type: boolean
+        default: false
 
 concurrency:
   group: launcher
@@ -20,6 +25,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ !inputs.solo_mac }}
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:
@@ -64,9 +70,12 @@ jobs:
           gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name'
 
   # Mac va aparte y después de Windows: si falla, la de Windows ya salió.
+  # Usa un Mac Intel de GitHub (los M1 de GitHub casi nunca están libres) y desde
+  # ahí compila para los dos chips: arm64 (M1/M2/M3) y x64 (Intel).
   mac:
     needs: build
-    runs-on: macos-latest
+    if: ${{ always() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: macos-15-intel
     timeout-minutes: 45
     permissions:
       contents: write
@@ -76,6 +85,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Versión
+        id: ver
+        shell: bash
+        run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - run: npm ci
       - name: Compilar para Mac
         run: npx electron-builder --config electron-builder.config.js --mac --publish never
@@ -83,7 +96,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.build.outputs.tag }}
+          TAG: ${{ steps.ver.outputs.tag }}
         run: |
           set -e
           ls -la dist

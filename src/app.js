@@ -116,7 +116,7 @@ $('#btn-ms').addEventListener('click', async () => {
   } catch (err) {
     toast(`No se pudo iniciar sesión: ${cleanError(err)}`, 'error');
   } finally {
-    setStatus('Listo para el desafío', null);
+    setStatus('', null);
   }
 });
 $('#btn-logout').addEventListener('click', async () => {
@@ -534,7 +534,7 @@ api.onClosed((code) => {
   $('#play-label').textContent = 'JUGAR';
   if (upd.playMode) playMode(upd.playMode);
   syncVideo();
-  setStatus(code === 0 ? 'Partida terminada. ¿Otra ronda?' : `Minecraft se cerró con código ${code}. Mira el registro en Ajustes.`, null);
+  setStatus(code === 0 ? 'Partida terminada.' : `Minecraft se cerró con código ${code}. Mira el registro en Ajustes.`, null);
   if (code !== 0 && code !== null) {
     openReport(`Minecraft se cerró de golpe (código ${code}). Si nos mandas el reporte, vemos qué pasó.`);
   }
@@ -659,13 +659,12 @@ function renderCommunity() {
   $('#live-label').textContent = live.label || 'EN VIVO';
   // Redes
   const links = Object.entries(c.links || {}).filter(([, url]) => url);
+  // Solo el botón de redes (sin botón aparte de Discord); Discord queda dentro del menú si está configurado.
   $('#socials').hidden = !links.length;
-  $('#social-discord').hidden = !(c.links && c.links.discord);
-  const others = links.filter(([k]) => k !== 'discord');
-  $('#social-more').hidden = !others.length;
+  $('#social-more').hidden = !links.length;
   const menu = $('#social-menu');
   menu.textContent = '';
-  for (const [k, url] of (c.links.discord ? links : others)) {
+  for (const [k, url] of links) {
     const b = document.createElement('button');
     b.textContent = LINK_NAMES[k] || k;
     b.addEventListener('click', () => { menu.hidden = true; api.openExternal(url); });
@@ -682,11 +681,8 @@ function renderCommunity() {
   renderAdminBtn();
   syncInfobar();
 }
-// La franja solo aparece si tiene algo que mostrar.
+// Ya no hay franja: servidor y cuenta regresiva viven en la pantalla de Jugar.
 function syncInfobar() {
-  const any = ['#server-pill', '#event-chip', '#live-btn', '#socials'].some((id) => !$(id).hidden);
-  $('#infobar').hidden = !any;
-  document.body.classList.toggle('has-infobar', any);
   window.dispatchEvent(new Event('resize'));
 }
 
@@ -902,7 +898,6 @@ async function pingServer() {
 $('#server-pill').addEventListener('click', () => { $('#server-text').textContent = 'REVISANDO…'; pingServer(); });
 
 $('#live-btn').addEventListener('click', () => { const l = community.cfg && community.cfg.live; if (l && l.url) api.openExternal(l.url); });
-$('#social-discord').addEventListener('click', () => { const u = community.cfg && community.cfg.links.discord; if (u) api.openExternal(u); });
 $('#social-more').addEventListener('click', (e) => { e.stopPropagation(); $('#social-menu').hidden = !$('#social-menu').hidden; });
 document.addEventListener('click', (e) => { if (!e.target.closest('.socials')) $('#social-menu').hidden = true; });
 $('#admin-btn').addEventListener('click', () => api.openAdmin());
@@ -1048,5 +1043,5 @@ document.addEventListener('visibilitychange', syncScene);
   // Cada 3 minutos, y nunca mientras se juega: con 200 jugadores esto mantiene
   // el servicio muy por debajo del límite gratis de Cloudflare.
   setInterval(() => { if (!document.hidden && !state.busy) loadCommunity(); }, 180000);
-  setStatus('Listo para el desafío', null);
+  setStatus('', null);
 })();

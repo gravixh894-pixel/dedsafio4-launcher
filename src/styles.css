@@ -529,3 +529,95 @@ button.credit:hover { border-color: var(--gold); }
 .launch-card > .play-btn.is-downloading .play-label { font-size: 19px; letter-spacing: 1px; white-space: nowrap; }
 .launch-card > .play-btn.is-downloading .play-icon { display: none; }
 .platform-pill .platform-logo { width: 12px; height: 12px; object-fit: contain; }
+
+/* ========== 1.0.40: Jugar con todo al centro (idea 3) ========== */
+/* Barra de arriba: directo, redes y carpeta junto a recargar */
+.topnav-right { gap: 8px; }
+.topnav-right .live-btn { height: 32px; border-radius: 999px; border: none; padding: 0 13px; }
+.topnav-right .icon-btn { border-radius: 10px; }
+.social-menu { border-radius: 10px; }
+
+/* Aviso arriba a la izquierda, debajo del logo */
+#page-play { padding: 14px 24px 0; }
+#page-play .topbar { justify-content: flex-start; min-height: 0; }
+#page-play .announce { max-width: 460px; border-radius: 12px; padding: 9px 10px 9px 12px; background: rgba(10,10,14,0.62); backdrop-filter: blur(14px); }
+#page-play .announce-tag { border-radius: 5px; }
+
+/* Centro: kicker y cuenta regresiva grande */
+#page-play .stage { align-items: center; justify-content: flex-end; gap: 18px; padding-bottom: 8px; }
+#page-play .hero-text { max-width: none; text-align: center; padding: 0; }
+#page-play .kicker { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; letter-spacing: 4px; color: #eadcbf; text-shadow: 0 2px 8px #000; margin: 0; }
+#page-play .event-chip { height: auto; flex-direction: column; gap: 2px; padding: 0; margin-top: 10px; border: none; background: none; }
+#page-play .event-label { font-family: 'Display'; font-weight: 700; font-size: 15px; letter-spacing: 3px; color: #fff; text-shadow: 0 2px 8px #000; -webkit-font-smoothing: antialiased; }
+#page-play .event-time { font-family: 'Display'; font-weight: 700; font-size: 56px; letter-spacing: 4px; line-height: 1; color: #fff; text-shadow: 0 4px 22px rgba(0,0,0,0.9); -webkit-font-smoothing: antialiased; }
+#page-play .event-chip.live .event-time { color: var(--ok); }
+#page-play .event-time:empty { display: none; }
+
+/* Dock: jugador | JUGAR | servidor y versión */
+.dock {
+  width: min(920px, 100%); display: flex; align-items: center; gap: 14px; padding: 12px;
+  background: rgba(10,10,14,0.6); border: 1px solid rgba(255,255,255,0.1); border-radius: 22px;
+  backdrop-filter: blur(16px); box-shadow: 0 16px 44px rgba(0,0,0,0.5);
+}
+.dock-player { flex: 0 0 290px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dock-player .head.big { width: 46px; height: 46px; border-radius: 11px; flex-shrink: 0; }
+.dock-player-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.dock-player input { width: 100%; height: 32px; background: rgba(0,0,0,0.45); border: 1px solid var(--line-hi); border-radius: 9px; padding: 0 10px; font-size: 15px; outline: none; }
+.dock-player input:focus { border-color: var(--gold); }
+.dock-player input:disabled { color: var(--gold); }
+.dock-player .account-switch { margin: 0; justify-content: flex-start; gap: 8px; }
+.dock-player .link-btn { font-size: 12px; text-decoration: none; white-space: nowrap; }
+.dock-player .link-btn:hover { text-decoration: underline; }
+.dock-player .hint { font-size: 11px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock-player .ljj-row { margin: 0; padding: 0; border: none; display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.dock-player .ljj-row[hidden] { display: none; }
+.dock-player .ljj-badge { border-radius: 5px; }
+.dock .play-btn { flex: 1; height: 64px; border-radius: 14px; border: none; box-shadow: 0 10px 30px rgba(240,180,82,0.3), inset 0 1px 0 rgba(255,255,255,0.4); }
+.dock .play-label { font-size: 32px; letter-spacing: 4px; }
+.dock .play-icon { width: 20px; height: 22px; }
+.dock-side { flex: 0 0 240px; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; min-width: 0; padding-left: 4px; }
+.dock-side .server-pill { height: auto; padding: 0; border: none; background: none; font-size: 14px; }
+.dock-side .server-pill .dot { border-radius: 50%; }
+.dock-side .install { padding: 0; gap: 6px; background: none; border: none; min-width: 0; }
+.dock-side .install img { width: 30px; }
+.dock-side .install-name { font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.dock-side .install-meta { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.dock-side .pill { border-radius: 5px; padding: 3px 6px; }
+
+/* Barra de estado: fina, debajo del dock y sin franja negra */
+body:not(.page-other) .statusbar { background: none; border-top: none; padding: 4px 24px 12px; }
+body:not(.page-other) .status-row { width: min(920px, 100%); margin: 0 auto 6px; }
+body:not(.page-other) .status-text { font-size: 12px; color: #cfc9c2; }
+body:not(.page-other) .progress { width: min(920px, 100%); margin: 0 auto; height: 3px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,0.1); }
+
+/* La barra de arriba cabe desde 1080 px (ancho mínimo de la ventana) */
+.topnav-left { gap: 18px; min-width: 0; }
+.topnav-right { flex-shrink: 0; }
+.topnav { gap: 12px; }
+@media (max-width: 1320px) {
+  .nav-item { padding-left: 11px; padding-right: 11px; }
+  .nav-item.active::after { left: 11px; right: 11px; }
+}
+@media (max-width: 1260px) {
+  .account-text { display: none; }
+  .account-chip { padding-right: 4px; }
+  .nav-studio { display: none; }
+}
+@media (max-width: 1150px) {
+  .nav-item { padding-left: 7px; padding-right: 7px; letter-spacing: 1px; }
+  .nav-item.active::after { left: 7px; right: 7px; }
+  .topnav-right .live-btn { padding: 0 10px; }
+}
+
+/* Barra de arriba transparente: el fondo se ve por detrás */
+.topnav {
+  position: absolute; top: 0; left: 0; right: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0));
+  border-bottom: none; z-index: 20;
+}
+.app { height: 100%; }
+.page { padding-top: calc(var(--topnav) + 14px); }
+#page-play { padding-top: calc(var(--topnav) + 10px); }
+.topnav .nav-item { text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+/* Solo el tiempo, sin "EMPIEZA EN" */
+#page-play .event-label { display: none; }

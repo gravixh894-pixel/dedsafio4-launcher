@@ -22,6 +22,16 @@
       </nav>
     </div>
     <div class="topnav-right">
+      <button class="live-btn" id="live-btn" hidden><span class="live-dot"></span><span id="live-label">EN VIVO</span></button>
+      <div class="socials" id="socials" hidden>
+        <button class="icon-btn" id="social-more" title="Redes de LJJ Studios" aria-label="Redes de LJJ Studios" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>
+        </button>
+        <div class="social-menu" id="social-menu" hidden></div>
+      </div>
+      <button class="icon-btn" data-open="game" title="Mis archivos" aria-label="Mis archivos">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      </button>
       <button class="icon-btn" id="admin-btn" title="Panel de organizador" aria-label="Panel de organizador" hidden>
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
@@ -46,30 +56,6 @@
       </div>
     </div>
   </header>
-  <!-- Franja de la barra superior: servidor, cuenta regresiva, directo y redes (se llena desde el panel admin) -->
-  <div class="infobar" id="infobar" hidden>
-    <div class="info-left">
-      <button class="server-pill" id="server-pill" hidden title="Estado del servidor">
-        <span class="dot"></span><span id="server-text">BUSCANDO SERVIDOR</span>
-      </button>
-    </div>
-    <div class="info-center">
-      <div class="event-chip" id="event-chip" hidden>
-        <span class="event-label" id="event-label"></span><span class="event-time" id="event-time"></span>
-      </div>
-    </div>
-    <div class="info-right">
-      <button class="live-btn" id="live-btn" hidden><span class="live-dot"></span><span id="live-label">EN VIVO</span></button>
-      <div class="socials" id="socials" hidden>
-        <button class="social-main" id="social-discord" hidden>DISCORD</button>
-        <button class="icon-btn" id="social-more" title="Redes de LJJ Studios" aria-label="Redes de LJJ Studios" hidden>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>
-        </button>
-        <div class="social-menu" id="social-menu" hidden></div>
-      </div>
-    </div>
-  </div>
-
   <div class="app">
     <main class="main">
       <!-- Escena de fondo -->
@@ -88,50 +74,48 @@
             <span class="announce-text" id="announce-text"></span>
             <button class="announce-x" id="announce-x" aria-label="Cerrar aviso">✕</button>
           </div>
-          <button class="ghost-btn" data-open="game">Mis archivos</button>
         </div>
 
         <div class="stage">
           <div class="hero-text">
-            <div class="kicker"><img class="studio-mark" src="../assets/studio-logo-gold.png" alt="" />LJJ STUDIOS PRESENTA</div>
-            <h1 class="welcome">PEAKSAFIO 1</h1>
-            <div class="subtitle">¿Listo?</div>
+            <div class="event-chip" id="event-chip" hidden>
+              <span class="event-label" id="event-label"></span><span class="event-time" id="event-time"></span>
+            </div>
           </div>
 
-          <div class="launch-card">
-            <div class="launch-info">
-
-            <div class="install">
-              <img src="../assets/logo-small.png" alt="" />
-              <div class="install-info">
-                <div class="install-name">Peaksafio 1</div>
-                <div class="install-meta" id="install-meta">1.21.1 · Fabric</div>
+          <div class="dock">
+            <div class="dock-player">
+              <img id="player-head" class="head big" alt="" />
+              <div class="dock-player-info">
+                <input id="player-name" maxlength="16" placeholder="Tu nombre" spellcheck="false" autocomplete="off" aria-label="Nombre del jugador" />
+                <div class="account-switch">
+                  <button id="btn-ms" class="link-btn">Entrar con Microsoft</button>
+                  <span id="name-hint" class="hint"></span>
+                </div>
+                <div class="ljj-row" id="ljj-row" hidden>
+                  <span class="ljj-badge">LJJ</span>
+                  <span id="ljj-status" class="ljj-status">Sin sesión</span>
+                  <button id="ljj-open" class="link-btn">Iniciar sesión</button>
+                </div>
               </div>
-              <div class="pill" id="ram-pill">6 GB</div>
-            </div>
-
-            <div class="field player">
-              <label for="player-name">JUGADOR</label>
-              <div class="player-row">
-                <img id="player-head" class="head big" alt="" />
-                <input id="player-name" maxlength="16" placeholder="Tu nombre" spellcheck="false" autocomplete="off" />
-              </div>
-              <div class="account-switch">
-                <button id="btn-ms" class="link-btn">Entrar con Microsoft</button>
-                <span id="name-hint" class="hint"></span>
-              </div>
-              <div class="ljj-row" id="ljj-row" hidden>
-                <span class="ljj-badge">LJJ ACCOUNTS</span>
-                <span id="ljj-status" class="ljj-status">Sin sesión</span>
-                <button id="ljj-open" class="link-btn">Iniciar sesión</button>
-              </div>
-            </div>
             </div>
 
             <button class="play-btn" id="play-btn">
               <svg class="play-icon" width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path d="M1 1.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L2.5.64A1 1 0 0 0 1 1.5z" fill="currentColor"/></svg>
               <span class="play-label" id="play-label">JUGAR</span>
             </button>
+
+            <div class="dock-side">
+              <button class="server-pill" id="server-pill" hidden title="Estado del servidor">
+                <span class="dot"></span><span id="server-text">BUSCANDO SERVIDOR</span>
+              </button>
+              <div class="install">
+                <img src="../assets/logo-small.png" alt="" />
+                <span class="install-name">Peaksafio 1</span>
+                <span class="install-meta" id="install-meta">1.21.1 · Fabric</span>
+                <span class="pill" id="ram-pill">6 GB</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -302,7 +286,7 @@
 
       <footer class="statusbar">
         <div class="status-row">
-          <div class="status-text" id="status-text">Listo para el desafío</div>
+          <div class="status-text" id="status-text"></div>
           <div class="status-meta"><img class="studio-mini" src="../assets/studio-logo.png" alt="LJJ Studios" /><span id="mini-version">1.21.1 · Fabric</span> · <span id="app-version">LJJ / v1.0.0</span></div>
         </div>
         <div class="progress"><div class="progress-fill" id="progress"></div></div>

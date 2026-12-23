@@ -391,7 +391,7 @@ body.has-infobar { --infobar: 40px; }
   font-family: 'Pixel', 'Body', sans-serif; font-size: 15px; letter-spacing: 1px; -webkit-font-smoothing: none;
   border: 1px solid var(--line-hi); background: #0c0c10;
 }
-.server-pill[hidden], .event-chip[hidden], .live-btn[hidden], .socials[hidden], .social-main[hidden], #social-more[hidden], .social-menu[hidden], .announce[hidden], #nav-creators[hidden], #admin-btn[hidden] { display: none; }
+.server-pill[hidden], .event-chip[hidden], .live-btn[hidden], .socials[hidden], .social-main[hidden], #social-more[hidden], .social-menu[hidden], .announce[hidden], #nav-creators[hidden], #admin-btn[hidden], #open-mods[hidden] { display: none; }
 .server-pill { color: var(--muted); cursor: pointer; }
 .server-pill:hover { border-color: var(--gold); }
 .server-pill .dot { width: 8px; height: 8px; background: var(--dim); }

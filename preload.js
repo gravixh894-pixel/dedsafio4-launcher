@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('launcher', {
   deleteSkin: (id) => ipcRenderer.invoke('skins:delete', id),
   applySkin: (id, model) => ipcRenderer.invoke('skins:apply', { id, model }),
   openFolder: (which) => ipcRenderer.invoke('open:folder', which),
+  openModsFolder: () => ipcRenderer.invoke('open:mods'),
   launch: () => ipcRenderer.invoke('game:launch'),
   windowControl: (action) => ipcRenderer.send('window:control', action),
   onStatus: (cb) => ipcRenderer.on('status', (_e, p) => cb(p)),

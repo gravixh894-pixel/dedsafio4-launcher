@@ -869,8 +869,15 @@ function renderAdminBtn() {
   const admins = ((community.cfg && community.cfg.admins) || []).map((n) => n.toLowerCase());
   const acc = state.settings.account || {};
   const me = [acc.name, state.settings.ljj && state.settings.ljj.username].filter(Boolean).map((n) => n.toLowerCase());
-  $('#admin-btn').hidden = !(ljjEnabled() && me.some((n) => admins.includes(n)));
+  const organizer = ljjEnabled() && me.some((n) => admins.includes(n));
+  $('#admin-btn').hidden = !organizer;
+  // El launcher vuelve a comprobar la sesión antes de abrirla; esto solo esconde el botón.
+  $('#open-mods').hidden = !organizer;
 }
+$('#open-mods').addEventListener('click', async () => {
+  try { await api.openModsFolder(); }
+  catch (err) { toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
+});
 
 async function pingServer() {
   const pill = $('#server-pill');

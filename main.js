@@ -25,7 +25,22 @@ const checkSystem = (...a) => require('./lib/system').checkSystem(...a);
 const presence = require('./lib/discord').createPresence({ ...(config.discord || {}), log: (m) => console.log(m) });
 
 const isMac = process.platform === 'darwin';
-const GAME_DIR = path.join(app.getPath('appData'), config.gameFolderName);
+// Carpeta del juego en AppData (".peaksafio"). Si el jugador todavía tiene la
+// vieja (".dedsafio4"), se renombra al abrir el launcher para no volver a bajar
+// nada. Si no se puede (por ejemplo, Minecraft abierto), se sigue usando la vieja
+// y se intenta otra vez la próxima vez.
+function resolveGameDir() {
+  const base = app.getPath('appData');
+  const target = path.join(base, config.gameFolderName);
+  if (fs.existsSync(target)) return target;
+  const old = (config.oldGameFolderNames || [])
+    .map((n) => path.join(base, n))
+    .find((d) => d !== target && fs.existsSync(d));
+  if (!old) return target;
+  try { fs.renameSync(old, target); return target; }
+  catch (err) { console.log(`[Juego] No se pudo renombrar ${old}: ${err.message}`); return old; }
+}
+const GAME_DIR = resolveGameDir();
 // Mods del evento: se descargan aparte (lib/mods.js) a una carpeta propia, que
 // es la única que ve Minecraft. La carpeta mods normal del jugador no se usa.
 // Va escondida (oculta + de sistema en Windows, oculta en Mac) con un nombre sin

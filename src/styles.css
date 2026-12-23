@@ -621,3 +621,56 @@ body:not(.page-other) .progress { width: min(920px, 100%); margin: 0 auto; heigh
 .topnav .nav-item { text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
 /* Solo el tiempo, sin "EMPIEZA EN" */
 #page-play .event-label { display: none; }
+
+/* Solo "Peaksafio 1" y la RAM: sin versión de Minecraft ni Fabric */
+.dock-side .install-meta { display: none; }
+.dock-side .install-name { font-size: 13px; color: var(--text); }
+
+/* ---------- Animaciones (1.0.41) ---------- */
+/* Entrada de la pantalla de Jugar */
+#page-play.active .dock { animation: dock-in .6s cubic-bezier(.2,.8,.2,1) both .05s; }
+#page-play.active .hero-text { animation: fade-up .7s ease-out both .2s; }
+#page-play.active .announce:not([hidden]) { animation: slide-left .5s cubic-bezier(.2,.8,.2,1) both .35s; }
+.topnav { animation: fade-down .5s ease-out both; }
+@keyframes dock-in { from { opacity: 0; transform: translateY(30px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes slide-left { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+@keyframes fade-down { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+
+/* Botón JUGAR: brillo que lo cruza, se eleva al pasar el mouse */
+.dock .play-btn { position: relative; overflow: hidden; transition: transform .18s ease, box-shadow .18s ease, filter .18s ease; }
+.dock .play-btn::after {
+  content: ''; position: absolute; top: -20%; bottom: -20%; left: -40%; width: 30%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,0.55), transparent);
+  transform: skewX(-20deg); animation: shine 4.5s ease-in-out infinite 1.2s; pointer-events: none;
+}
+.dock .play-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 16px 38px rgba(240,180,82,0.45), inset 0 1px 0 rgba(255,255,255,0.4); }
+.dock .play-btn:active:not(:disabled) { transform: translateY(1px); }
+.dock .play-btn:hover:not(:disabled) .play-icon { animation: nudge-right .6s ease-in-out infinite; }
+.dock .play-btn:disabled::after { display: none; }
+@keyframes shine { 0% { left: -40%; } 22%, 100% { left: 130%; } }
+@keyframes nudge-right { 50% { transform: translateX(3px); } }
+
+/* Cuenta regresiva que late suave cada segundo */
+#page-play .event-time { animation: tick 1s ease-in-out infinite; }
+@keyframes tick { 0%, 100% { opacity: 1; } 50% { opacity: .88; } }
+
+/* Punto del servidor en línea que respira */
+.dock-side .server-pill.on .dot { animation: ping 2s ease-out infinite; }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(127,212,138,0.7); } 70%, 100% { box-shadow: 0 0 0 7px rgba(127,212,138,0); } }
+
+/* Pestañas y botones de arriba */
+.nav-item { transition: color .15s ease; }
+.topnav-right .icon-btn { transition: transform .15s ease, background .15s ease; }
+.topnav-right .icon-btn:hover { transform: translateY(-1px); }
+.dock-player .head.big { transition: transform .2s ease; }
+.dock-player:hover .head.big { transform: rotate(-4deg) scale(1.05); }
+
+/* Quien pide menos movimiento en Windows/Mac no ve animaciones */
+@media (prefers-reduced-motion: reduce) {
+  .dock, .hero-text, .announce, .topnav, .event-time, .dock .play-btn::after, .server-pill .dot { animation: none !important; }
+}
+/* Textos de actualizar/descargando dentro del botón del dock */
+.dock .play-btn.is-update .play-label { font-size: 24px; letter-spacing: 2px; }
+.dock .play-btn.is-downloading .play-label { font-size: 19px; letter-spacing: 1px; white-space: nowrap; }
+.dock .play-btn.is-downloading .play-icon { display: none; }

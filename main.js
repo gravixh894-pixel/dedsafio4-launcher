@@ -28,7 +28,11 @@ const isMac = process.platform === 'darwin';
 const GAME_DIR = path.join(app.getPath('appData'), config.gameFolderName);
 // Mods del evento: se descargan aparte (lib/mods.js) a una carpeta propia, que
 // es la única que ve Minecraft. La carpeta mods normal del jugador no se usa.
-const MODS_DIR = path.join(GAME_DIR, 'mods-evento');
+// Va escondida (oculta + de sistema en Windows, oculta en Mac) con un nombre sin
+// sentido para que nadie la encuentre en AppData. Solo los organizadores la abren
+// desde Ajustes. El launcher igual revisa cada mod al darle a JUGAR.
+const MODS_DIR = path.join(GAME_DIR, '.r7k2');
+const OLD_MODS_DIRS = [path.join(GAME_DIR, 'mods-evento')];
 const MODS_URL = `https://github.com/${config.updateRepo}/releases/download/${config.modsTag || 'mods'}/mods.json`;
 // Mods que traían dentro los launchers viejos, o modpack/ al probar con "npm start".
 const MODPACK_DIR = app.isPackaged ? path.join(process.resourcesPath, 'modpack') : path.join(__dirname, 'modpack');
@@ -508,8 +512,45 @@ ipcMain.on('window:control', (_e, action) => {
   }
 });
 
+// Mueve la carpeta vieja (mods-evento) a la escondida para no volver a bajar
+// nada, y la marca como oculta. Si algo falla, se sigue igual.
+function hideModsDir() {
+  try {
+    if (!fs.existsSync(MODS_DIR)) {
+      const old = OLD_MODS_DIRS.find((d) => fs.existsSync(d));
+      if (old) fs.renameSync(old, MODS_DIR);
+    }
+    for (const d of OLD_MODS_DIRS) if (fs.existsSync(d)) fs.rmSync(d, { recursive: true, force: true });
+  } catch (err) { send('log', `[Mods] No se pudo mover la carpeta vieja: ${err.message}`); }
+  fs.mkdirSync(MODS_DIR, { recursive: true });
+  const { execFile } = require('child_process');
+  const quiet = () => {};
+  if (process.platform === 'win32') execFile('attrib', ['+h', '+s', MODS_DIR], { windowsHide: true }, quiet);
+  else if (isMac) execFile('chflags', ['hidden', MODS_DIR], quiet);
+}
+
+// Solo un organizador con sesión de LJJ Accounts válida puede abrir la carpeta de mods.
+async function isOrganizer() {
+  const s = loadSettings();
+  const token = s.ljj && unsealLjj(s.ljj.token);
+  if (!ljj.enabled || !token) return false;
+  const cfg = remoteConfig || (await fetchRemoteConfig()) || {};
+  const admins = (cfg.admins || []).map((n) => String(n).toLowerCase());
+  try {
+    const res = await ljj.session(token);
+    return admins.includes(String(res.username || '').toLowerCase());
+  } catch { return false; }
+}
+
+ipcMain.handle('open:mods', async () => {
+  if (!(await isOrganizer())) throw new Error('Solo los organizadores pueden abrir la carpeta de mods.');
+  hideModsDir();
+  return shell.openPath(MODS_DIR);
+});
+
 // Deja al día los mods del evento y devuelve la carpeta que debe usar Fabric.
 async function prepareMods() {
+  hideModsDir();
   const { syncMods, hasJars } = require('./lib/mods');
   // Probando en tu PC con "npm start": usa modpack/ tal cual.
   if (!app.isPackaged && hasJars(MODPACK_DIR)) return MODPACK_DIR;

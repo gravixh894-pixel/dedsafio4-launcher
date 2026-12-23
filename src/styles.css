@@ -674,3 +674,32 @@ body:not(.page-other) .progress { width: min(920px, 100%); margin: 0 auto; heigh
 .dock .play-btn.is-update .play-label { font-size: 24px; letter-spacing: 2px; }
 .dock .play-btn.is-downloading .play-label { font-size: 19px; letter-spacing: 1px; white-space: nowrap; }
 .dock .play-btn.is-downloading .play-icon { display: none; }
+
+/* ---------- Pestañas de arriba animadas (1.0.43) ---------- */
+.nav-item { --np: 16px; transition: color .2s ease, transform .2s ease, text-shadow .2s ease; }
+.nav-item::after, .nav-item.active::after {
+  content: ''; position: absolute; left: var(--np); right: var(--np); bottom: 0; height: 2px;
+  background: var(--gold); border-radius: 2px;
+  transform: scaleX(0); transform-origin: center; opacity: 0;
+  transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s ease, box-shadow .2s ease;
+}
+/* Al pasar el mouse: sube un poquito, brilla y asoma la línea */
+.nav-item:hover { color: #fff; transform: translateY(-3px); text-shadow: 0 0 10px rgba(240,180,82,0.55), 0 1px 4px rgba(0,0,0,0.8); }
+.nav-item:hover::after { transform: scaleX(.55); opacity: .7; }
+/* Pestaña activa: línea completa con brillo */
+.nav-item.active::after { transform: scaleX(1); opacity: 1; box-shadow: 0 0 10px rgba(240,180,82,0.7); }
+.nav-item.active { text-shadow: 0 0 12px rgba(240,180,82,0.35), 0 1px 4px rgba(0,0,0,0.8); }
+/* Al hacer clic se hunde un instante */
+.nav-item:active { transform: translateY(1px) scale(.97); transition-duration: .06s; }
+/* Al abrir el launcher entran una por una */
+.topnav .nav-item { animation: tab-in .6s cubic-bezier(.2,.8,.2,1) backwards; }
+.topnav .nav-item:nth-child(1) { animation-delay: .10s; }
+.topnav .nav-item:nth-child(2) { animation-delay: .16s; }
+.topnav .nav-item:nth-child(3) { animation-delay: .22s; }
+.topnav .nav-item:nth-child(4) { animation-delay: .28s; }
+.topnav .nav-item:nth-child(5) { animation-delay: .34s; }
+.topnav .nav-item:nth-child(6) { animation-delay: .40s; }
+@keyframes tab-in { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@media (max-width: 1320px) { .nav-item { --np: 11px; } }
+@media (max-width: 1150px) { .nav-item { --np: 7px; } }
+@media (prefers-reduced-motion: reduce) { .topnav .nav-item { animation: none; } .nav-item, .nav-item::after { transition: none; } }

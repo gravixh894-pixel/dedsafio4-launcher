@@ -535,8 +535,12 @@ function hideModsDir() {
       const old = OLD_MODS_DIRS.find((d) => fs.existsSync(d));
       if (old) fs.renameSync(old, MODS_DIR);
     }
-    for (const d of OLD_MODS_DIRS) if (fs.existsSync(d)) fs.rmSync(d, { recursive: true, force: true });
-  } catch (err) { send('log', `[Mods] No se pudo mover la carpeta vieja: ${err.message}`); }
+    // La vieja solo se borra si la escondida ya existe (si el cambio de nombre
+    // falló, por ejemplo con el Explorador abierto dentro, se reintenta luego).
+    if (fs.existsSync(MODS_DIR)) {
+      for (const d of OLD_MODS_DIRS) if (fs.existsSync(d)) fs.rmSync(d, { recursive: true, force: true });
+    }
+  } catch (err) { send('log', `[Mods] No se pudo mover la carpeta vieja: ${err.message}`); return; }
   fs.mkdirSync(MODS_DIR, { recursive: true });
   const { execFile } = require('child_process');
   const quiet = () => {};
@@ -702,6 +706,12 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     createWindow();
     presence.launcher();
+    // Esconde la carpeta de mods apenas abre el launcher, sin esperar a JUGAR.
+    const keepHidden = () => { try { hideModsDir(); } catch (err) { console.log(`[Mods] ${err.message}`); } };
+    setTimeout(keepHidden, 1500);
+    // Y la vuelve a esconder cada minuto mientras el launcher esté abierto,
+    // por si alguien le quita lo oculto a mano.
+    setInterval(keepHidden, 60 * 1000);
     win.webContents.once('did-finish-load', () => setTimeout(() => updater.check(), 2500));
   });
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });

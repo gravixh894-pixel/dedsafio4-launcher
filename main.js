@@ -645,6 +645,12 @@ ipcMain.handle('game:launch', async () => {
 
     const modsFolder = await prepareMods();
 
+    // Jars de Minecraft cortados (descarga interrumpida): se borran para que se bajen de nuevo.
+    try {
+      const broken = require('./lib/integrity').removeBrokenJars(GAME_DIR);
+      if (broken.length) send('log', `[Reparar] ${broken.length} archivo(s) dañado(s) se vuelven a descargar: ${broken.map((f) => path.basename(f)).join(', ')}`);
+    } catch (err) { send('log', `[Reparar] ${err.message}`); }
+
     const { Client } = require('minecraft-launcher-core');
     const launcher = new Client();
     const opts = {

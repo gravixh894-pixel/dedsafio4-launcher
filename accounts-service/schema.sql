@@ -48,3 +48,12 @@ CREATE TABLE IF NOT EXISTS reports (
   created_at  INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS reports_ip ON reports(ip, created_at);
+
+-- Cara de la skin (PNG 8×8 en base64) que cada jugador se puso en el launcher.
+-- La pestaña JUGADORES las muestra. El servicio también la crea solo si falta.
+CREATE TABLE IF NOT EXISTS heads (
+  username_lower TEXT PRIMARY KEY,
+  username       TEXT NOT NULL,
+  png            TEXT NOT NULL,
+  updated_at     INTEGER NOT NULL
+);

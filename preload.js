@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('launcher', {
   importSkin: (req) => ipcRenderer.invoke('skins:import', req),
   deleteSkin: (id) => ipcRenderer.invoke('skins:delete', id),
   applySkin: (id, model) => ipcRenderer.invoke('skins:apply', { id, model }),
+  getHeads: (names) => ipcRenderer.invoke('heads:get', names),
   openFolder: (which) => ipcRenderer.invoke('open:folder', which),
   openModsFolder: () => ipcRenderer.invoke('open:mods'),
   launch: () => ipcRenderer.invoke('game:launch'),

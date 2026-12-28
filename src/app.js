@@ -675,6 +675,7 @@ function renderCommunity() {
   // Jugadores y créditos
   renderPlayers(c.players || []);
   renderCredits(c.credits || []);
+  applySkinHeads();
   // Anuncio
   renderAnnouncement(c.announcement || {});
   // Organizadores
@@ -726,6 +727,7 @@ function renderCreators(list) {
     const img = document.createElement('img');
     img.alt = '';
     img.src = headUrl(cr.name);
+    img.dataset.headName = cr.name;
     img.addEventListener('error', () => { img.src = DEFAULT_HEAD; });
     const box = document.createElement('div');
     const name = document.createElement('div'); name.className = 'creator-name'; name.textContent = cr.name;
@@ -784,6 +786,7 @@ function personCard(name, role, url, tag = '') {
   const img = document.createElement('img');
   img.alt = '';
   img.src = MC_NAME.test(name) ? headUrl(name) : DEFAULT_HEAD;
+  if (MC_NAME.test(name)) img.dataset.headName = name;
   img.addEventListener('error', () => { img.src = DEFAULT_HEAD; });
   const box = document.createElement('div');
   const n = document.createElement('div'); n.className = 'creator-name'; n.textContent = name;
@@ -795,6 +798,19 @@ function personCard(name, role, url, tag = '') {
   if (url) card.addEventListener('click', () => api.openExternal(url));
   card.append(img, box);
   return card;
+}
+
+// Los que no tienen premium suben la cara de la skin que se pusieron en el
+// launcher a LJJ Accounts; esas reemplazan a las de mc-heads (que salen por nombre).
+async function applySkinHeads() {
+  const imgs = [...document.querySelectorAll('img[data-head-name]')];
+  if (!imgs.length || !api.getHeads) return;
+  let heads = {};
+  try { heads = await api.getHeads(imgs.map((i) => i.dataset.headName)); } catch { return; }
+  for (const img of imgs) {
+    const png = heads[img.dataset.headName.toLowerCase()];
+    if (png && img.isConnected) img.src = `data:image/png;base64,${png}`;
+  }
 }
 
 function renderPlayers(list) {
@@ -836,6 +852,7 @@ function renderCredits(list) {
     img.alt = '';
     if (MC_NAME.test(c.name) && !/studio/i.test(c.name)) {
       img.src = headUrl(c.name);
+      img.dataset.headName = c.name;
       img.addEventListener('error', () => { img.src = DEFAULT_HEAD; });
     } else {
       img.src = '../assets/studio-logo.png';

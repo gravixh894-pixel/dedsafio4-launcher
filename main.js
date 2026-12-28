@@ -69,6 +69,7 @@ const defaults = {
   fullscreen: false,
   jvmArgs: '',
   skinId: null,
+  headSent: null,
 };
 
 function loadSettings() {
@@ -488,8 +489,53 @@ ipcMain.handle('skins:import', async (_e, req) => {
 ipcMain.handle('skins:delete', (_e, id) => {
   library.remove(id);
   const s = loadSettings();
-  if (s.skinId === id) saveSettings({ skinId: null });
+  if (s.skinId === id) {
+    saveSettings({ skinId: null });
+    syncHead().catch(() => {});
+  }
   return true;
+});
+
+// ---------- Cabezas en JUGADORES ----------
+// Sin premium, la skin solo existe en el PC del jugador. Para que los demás vean
+// su cabeza en la pestaña JUGADORES, se sube la cara (8×8) a LJJ Accounts.
+// headSent guarda qué se subió ("usuario|skin|fecha"), para no repetirlo.
+async function syncHead() {
+  if (!ljj.enabled) return;
+  const s = loadSettings();
+  const token = s.ljj && unsealLjj(s.ljj.token);
+  if (!token || s.account.type === 'microsoft') return;
+  const entry = s.skinId && library.get(s.skinId);
+  let mark = null, head = null;
+  if (entry) {
+    const file = library.file(s.skinId);
+    mark = `${s.ljj.username.toLowerCase()}|${s.skinId}|${fs.statSync(file).mtimeMs}`;
+    if (mark === s.headSent) return;
+    head = skins.headPng(file).toString('base64');
+  } else if (!s.headSent) {
+    return;
+  }
+  await remote.call(config.accountsUrl, 'v1/head', { method: 'POST', body: { token, head } });
+  saveSettings({ headSent: mark });
+  headCache.delete(s.ljj.username.toLowerCase());
+}
+
+const headCache = new Map(); // nombre en minúsculas -> { png, at }
+const HEAD_CACHE_MS = 15 * 60 * 1000;
+ipcMain.handle('heads:get', async (_e, names) => {
+  if (!config.accountsUrl || !Array.isArray(names)) return {};
+  const list = [...new Set(names.map((n) => String(n).toLowerCase()).filter((n) => /^[a-z0-9_]{3,16}$/.test(n)))].slice(0, 300);
+  const now = Date.now();
+  const missing = list.filter((n) => !(headCache.get(n) && now - headCache.get(n).at < HEAD_CACHE_MS));
+  if (missing.length) {
+    try {
+      const { heads = {} } = await remote.call(config.accountsUrl, `v1/heads?names=${missing.join(',')}`);
+      for (const n of missing) headCache.set(n, { png: heads[n] || null, at: now });
+    } catch { /* sin internet: quedan las de mc-heads */ }
+  }
+  const out = {};
+  for (const n of list) { const c = headCache.get(n); if (c && c.png) out[n] = c.png; }
+  return out;
 });
 
 ipcMain.handle('skins:apply', async (_e, { id, model }) => {
@@ -505,6 +551,7 @@ ipcMain.handle('skins:apply', async (_e, { id, model }) => {
     return { mode: 'premium' };
   }
   skins.applyOffline(GAME_DIR, settings.account.name, file);
+  syncHead().catch((err) => send('log', `[Skins] No se pudo subir la cabeza: ${err.message}`));
   return { mode: 'offline' };
 });
 
@@ -642,6 +689,7 @@ ipcMain.handle('game:launch', async () => {
         send('log', `[Skins] ${err.message}`);
       }
     }
+    syncHead().catch((err) => send('log', `[Skins] No se pudo subir la cabeza: ${err.message}`));
 
     const modsFolder = await prepareMods();
 

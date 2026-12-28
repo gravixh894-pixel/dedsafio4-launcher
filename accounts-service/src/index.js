@@ -13,6 +13,8 @@
 //   GET  /v1/verify?username=&ip=   (Authorization: Bearer SERVER_KEY) -> { registered, allowed, whitelisted, reason }
 //   GET  /v1/launcher-config                      -> lo que el launcher muestra (evento, directo, redes, creadores, anuncio, servidor…)
 //   POST /v1/report    { username, version, note, system, log } -> { ok, id }
+//   POST /v1/head      { token, head }  head = PNG 8×8 en base64 (cara de la skin) o null para quitarla
+//   GET  /v1/heads?names=a,b,c          -> { heads: { nombre_en_minusculas: base64 } }
 //
 // Panel de administración (Authorization: Bearer ADMIN_KEY):
 //   GET  /admin                              página del panel
@@ -191,6 +193,70 @@ async function logout(request, env) {
     await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
   }
   return json({ ok: true });
+}
+
+// ---------- Cabezas de las skins (pestaña JUGADORES del launcher) ----------
+// El launcher sube la cara (8×8, con la capa del sombrero) de la skin que el
+// jugador se puso, y la pestaña JUGADORES las pide todas juntas.
+const HEAD_MAX_BYTES = 2048;
+const HEADS_MAX_NAMES = 300;
+
+async function ensureHeadsTable(env) {
+  await env.DB.prepare(
+    'CREATE TABLE IF NOT EXISTS heads (username_lower TEXT PRIMARY KEY, username TEXT NOT NULL, png TEXT NOT NULL, updated_at INTEGER NOT NULL)'
+  ).run();
+}
+
+function validHead(b64) {
+  if (typeof b64 !== 'string' || b64.length > Math.ceil(HEAD_MAX_BYTES / 3) * 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return false;
+  let bin;
+  try { bin = atob(b64); } catch { return false; }
+  const b = (i) => bin.charCodeAt(i);
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bin.length < 33 || sig.some((v, i) => b(i) !== v)) return false;
+  if (bin.slice(12, 16) !== 'IHDR') return false;
+  const u32 = (i) => ((b(i) << 24) | (b(i + 1) << 16) | (b(i + 2) << 8) | b(i + 3)) >>> 0;
+  return u32(16) === 8 && u32(20) === 8;
+}
+
+async function putHead(request, env) {
+  const { token, head } = await readBody(request);
+  const s = await findSession(env, token);
+  if (!s || s.expires_at < Date.now()) return fail('Tu sesión de LJJ Accounts expiró. Inicia sesión otra vez.', 401);
+  await ensureHeadsTable(env);
+  if (head === null || head === undefined || head === '') {
+    await env.DB.prepare('DELETE FROM heads WHERE username_lower = ?').bind(s.username.toLowerCase()).run();
+    return json({ ok: true, removed: true });
+  }
+  if (!validHead(head)) return fail('La cabeza de la skin no es válida.');
+  await env.DB.prepare(
+    'INSERT INTO heads (username_lower, username, png, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(username_lower) DO UPDATE SET username = excluded.username, png = excluded.png, updated_at = excluded.updated_at'
+  ).bind(s.username.toLowerCase(), s.username, head, Date.now()).run();
+  return json({ ok: true });
+}
+
+async function getHeads(env, url) {
+  const names = [...new Set((url.searchParams.get('names') || '').split(',')
+    .map((n) => n.trim().toLowerCase()).filter((n) => NAME_RE.test(n)))].slice(0, HEADS_MAX_NAMES);
+  const heads = {};
+  if (names.length) {
+    try {
+      // D1 acepta hasta 100 valores por consulta.
+      for (let i = 0; i < names.length; i += 100) {
+        const part = names.slice(i, i + 100);
+        const rows = await env.DB.prepare(
+          `SELECT username_lower, png FROM heads WHERE username_lower IN (${part.map(() => '?').join(',')})`
+        ).bind(...part).all();
+        for (const r of rows.results) heads[r.username_lower] = r.png;
+      }
+    } catch (err) {
+      // Si la tabla todavía no existe (nadie ha subido una skin), no hay cabezas.
+      if (!/no such table/i.test(String(err && err.message))) throw err;
+    }
+  }
+  return new Response(JSON.stringify({ heads }), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=120' },
+  });
 }
 
 async function verify(request, env, url) {
@@ -435,6 +501,8 @@ export default {
         case 'GET /admin': return adminPage();
         case 'GET /v1/launcher-config': return await launcherConfig(request, env);
         case 'POST /v1/report': return await report(request, env);
+        case 'POST /v1/head': return await putHead(request, env);
+        case 'GET /v1/heads': return await getHeads(env, url);
         default:
           if (url.pathname.startsWith('/v1/admin/')) return await admin(request, env, url);
           return fail('Ruta no encontrada.', 404);

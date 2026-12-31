@@ -530,7 +530,27 @@ function ljjToken() {
   if (!token) throw new Error('Inicia sesión con LJJ Accounts para tener capas.');
   return token;
 }
-ipcMain.handle('capes:list', async () => remote.call(config.accountsUrl, 'v1/capes', { method: 'POST', body: { token: ljjToken() } }));
+// Con cuenta Microsoft la capa sale con el nombre de Minecraft: se le pide a
+// LJJ Accounts que lo enlace (lo comprueba con Mojang). Una vez por sesión del launcher.
+let capeLinked = null; // nombre de Minecraft ya enlazado
+async function linkPremiumCape() {
+  const s = loadSettings();
+  if (s.account.type !== 'microsoft') return null;
+  if (capeLinked && capeLinked.toLowerCase() === String(s.account.name || '').toLowerCase()) return capeLinked;
+  const { token: mcToken, refreshed } = await getMinecraftToken(s.account);
+  saveSettings({ account: refreshed });
+  const r = await remote.call(config.accountsUrl, 'v1/capes/link', { method: 'POST', body: { token: ljjToken(), mcToken } });
+  capeLinked = r.name;
+  return capeLinked;
+}
+ipcMain.handle('capes:list', async () => {
+  const token = ljjToken();
+  let mcName = null, linkError = null;
+  try { mcName = await linkPremiumCape(); } catch (err) { linkError = err.message; }
+  // Las capas HD pesan: se deja pasar una respuesta más grande que la normal.
+  const res = await remote.call(config.accountsUrl, 'v1/capes', { method: 'POST', body: { token }, timeout: 20000, maxChars: 40e6 });
+  return { ...res, mcName, linkError };
+});
 ipcMain.handle('capes:redeem', async (_e, code) => {
   const c = String(code || '').trim().slice(0, 40);
   if (!c) throw new Error('Escribe el código.');
@@ -701,6 +721,9 @@ ipcMain.handle('game:launch', async () => {
 
     // Capas de LJJ Accounts para todos los jugadores (CustomSkinLoader las pide por nombre).
     try { skins.configureSkinLoader(GAME_DIR, config.accountsUrl || null); } catch (err) { send('log', `[Capas] ${err.message}`); }
+    if (settings.account.type === 'microsoft' && settings.ljj && settings.ljj.token) {
+      linkPremiumCape().catch((err) => send('log', `[Capas] No se pudo enlazar la cuenta premium: ${err.message}`));
+    }
 
     // Skin sin premium: se copia con el nombre actual (CustomSkinLoader viene en el modpack).
     if (settings.account.type !== 'microsoft' && settings.skinId && library.get(settings.skinId)) {

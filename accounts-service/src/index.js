@@ -18,6 +18,7 @@
 //   POST /v1/capes        { token }            -> { capes: [{ id, name, png }], active }
 //   POST /v1/capes/redeem { token, code }      -> { ok, cape }   canjea un código de capa
 //   POST /v1/capes/wear   { token, id }        -> { ok }         id null = sin capa
+//   POST /v1/capes/link   { token, mcToken }   -> { ok, name }   cuenta premium: la capa sale con su nombre de Minecraft
 //   GET  /csl/capes/<nombre>.png               capa puesta de ese jugador (la lee CustomSkinLoader)
 //
 // Panel de administración (Authorization: Bearer ADMIN_KEY):
@@ -270,7 +271,7 @@ async function getHeads(env, url) {
 // El organizador sube capas en el panel y genera códigos (con vencimiento y
 // cupos). Cada jugador canjea el código en el launcher y elige qué capa ponerse.
 // CustomSkinLoader pide /csl/capes/<nombre>.png, así todos ven la capa en el juego.
-const CAPE_MAX_BYTES = 300 * 1024;
+const CAPE_MAX_BYTES = 1024 * 1024;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 async function ensureCapeTables(env) {
@@ -279,6 +280,8 @@ async function ensureCapeTables(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS cape_codes (code TEXT PRIMARY KEY, cape_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, max_uses INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS cape_owners (username_lower TEXT NOT NULL, cape_id INTEGER NOT NULL, code TEXT, claimed_at INTEGER NOT NULL, PRIMARY KEY (username_lower, cape_id))'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS cape_active (username_lower TEXT PRIMARY KEY, cape_id INTEGER NOT NULL)'),
+    // Cuentas premium: nombre de Minecraft (comprobado con Mojang) -> cuenta de LJJ.
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS cape_names (mc_lower TEXT PRIMARY KEY, mc_name TEXT NOT NULL, mc_uuid TEXT, username_lower TEXT NOT NULL, updated_at INTEGER NOT NULL)'),
   ]);
 }
 
@@ -291,7 +294,7 @@ function newCode() {
 }
 
 function validCape(b64) {
-  if (typeof b64 !== 'string' || b64.length > Math.ceil(CAPE_MAX_BYTES / 3) * 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return 'La capa tiene que ser un PNG de menos de 300 KB.';
+  if (typeof b64 !== 'string' || b64.length > Math.ceil(CAPE_MAX_BYTES / 3) * 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return 'La capa tiene que pesar menos de 1 MB.';
   let bin;
   try { bin = atob(b64); } catch { return 'La imagen está dañada.'; }
   const b = (i) => bin.charCodeAt(i);
@@ -299,9 +302,11 @@ function validCape(b64) {
   if (bin.length < 33 || sig.some((v, i) => b(i) !== v) || bin.slice(12, 16) !== 'IHDR') return 'La capa tiene que ser un archivo PNG.';
   const u32 = (i) => ((b(i) << 24) | (b(i + 1) << 16) | (b(i + 2) << 8) | b(i + 3)) >>> 0;
   const w = u32(16), h = u32(20);
-  const normal = w === h * 2 && w % 64 === 0 && w >= 64 && w <= 1024;   // 64×32, 128×64, ... (HD)
-  const optifine = w % 46 === 0 && h % 22 === 0 && w / 46 === h / 22 && w <= 1012; // 46×22 de OptiFine
-  return normal || optifine ? null : `La capa mide ${w}×${h}. Tiene que medir 64×32 (o 128×64, 256×128...).`;
+  // Cualquier tamaño con la forma de una capa (el doble de ancho que de alto), o la de OptiFine.
+  // El panel convierte cualquier otra imagen a esta forma antes de subirla.
+  const normal = w === h * 2 && w >= 22 && w <= 2048;
+  const optifine = w * 22 === h * 46 && w <= 2024;
+  return normal || optifine ? null : `La capa mide ${w}×${h}; tiene que ser el doble de ancha que de alta.`;
 }
 
 async function sessionUser(env, token) {
@@ -361,12 +366,36 @@ async function wearCape(request, env) {
   return json({ ok: true });
 }
 
+// Cuenta premium (Microsoft): el launcher manda el token de Minecraft del
+// jugador; se pregunta a Mojang de quién es, así nadie puede ponerle su capa
+// a otro nombre. Desde ahí la capa de esta cuenta de LJJ sale con ese nombre.
+async function linkCapeName(request, env) {
+  const { token, mcToken } = await readBody(request);
+  const user = await sessionUser(env, token);
+  if (!user) return fail('Tu sesión de LJJ Accounts expiró. Inicia sesión otra vez.', 401);
+  if (typeof mcToken !== 'string' || mcToken.length < 20 || mcToken.length > 4096) return fail('Falta la sesión de Minecraft.');
+  const r = await fetch('https://api.minecraftservices.com/minecraft/profile', { headers: { authorization: `Bearer ${mcToken}` } });
+  if (!r.ok) return fail('No se pudo comprobar tu cuenta de Minecraft. Vuelve a iniciar sesión con Microsoft.', 401);
+  const prof = await r.json().catch(() => ({}));
+  if (!prof || typeof prof.name !== 'string' || !NAME_RE.test(prof.name)) return fail('Tu cuenta de Microsoft no tiene un perfil de Minecraft.', 400);
+  await ensureCapeTables(env);
+  const lower = user.toLowerCase();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM cape_names WHERE username_lower = ? AND mc_lower <> ?').bind(lower, prof.name.toLowerCase()),
+    env.DB.prepare('INSERT INTO cape_names (mc_lower, mc_name, mc_uuid, username_lower, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(mc_lower) DO UPDATE SET mc_name = excluded.mc_name, mc_uuid = excluded.mc_uuid, username_lower = excluded.username_lower, updated_at = excluded.updated_at')
+      .bind(prof.name.toLowerCase(), prof.name, String(prof.id || ''), lower, Date.now()),
+  ]);
+  return json({ ok: true, name: prof.name });
+}
+
 async function capeImage(env, name) {
   const notFound = () => new Response('', { status: 404, headers: { 'cache-control': 'public, max-age=60' } });
   if (!NAME_RE.test(name)) return notFound();
   let row;
   try {
-    row = await env.DB.prepare('SELECT c.png FROM cape_active a JOIN capes c ON c.id = a.cape_id JOIN cape_owners o ON o.username_lower = a.username_lower AND o.cape_id = a.cape_id WHERE a.username_lower = ?').bind(name.toLowerCase()).first();
+    const lower = name.toLowerCase();
+    const link = await env.DB.prepare('SELECT username_lower FROM cape_names WHERE mc_lower = ?').bind(lower).first();
+    row = await env.DB.prepare('SELECT c.png FROM cape_active a JOIN capes c ON c.id = a.cape_id JOIN cape_owners o ON o.username_lower = a.username_lower AND o.cape_id = a.cape_id WHERE a.username_lower = ?').bind(link ? link.username_lower : lower).first();
   } catch (err) {
     if (/no such table/i.test(String(err && err.message))) return notFound();
     throw err;
@@ -680,6 +709,7 @@ export default {
         case 'POST /v1/capes': return await myCapes(request, env);
         case 'POST /v1/capes/redeem': return await redeemCape(request, env);
         case 'POST /v1/capes/wear': return await wearCape(request, env);
+        case 'POST /v1/capes/link': return await linkCapeName(request, env);
         default:
           if (request.method === 'GET' && url.pathname.startsWith('/csl/capes/')) {
             return await capeImage(env, decodeURIComponent(url.pathname.slice('/csl/capes/'.length)).replace(/\.png$/i, ''));

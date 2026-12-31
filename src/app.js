@@ -427,10 +427,13 @@ const capeSrc = (c) => `data:image/png;base64,${c.png}`;
 async function drawCapeFace(canvas, src) {
   const img = await loadImage(src);
   const k = img.width / (img.width % 46 === 0 && img.width / 46 === img.height / 22 ? 46 : 64);
-  canvas.width = 10; canvas.height = 16;
+  // Capas HD (dibujos o fotos): se dibujan suaves y con su detalle; las de 64×32, en píxeles.
+  const hd = k >= 2, f = hd ? Math.min(k, 8) : 1;
+  canvas.width = Math.round(10 * f); canvas.height = Math.round(16 * f);
+  canvas.style.imageRendering = hd ? 'auto' : 'pixelated';
   const ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(img, 1 * k, 1 * k, 10 * k, 16 * k, 0, 0, 10, 16);
+  ctx.imageSmoothingEnabled = hd;
+  ctx.drawImage(img, 1 * k, 1 * k, 10 * k, 16 * k, 0, 0, canvas.width, canvas.height);
 }
 function showCapeInViewer() {
   const c = capeState.list.find((x) => x.id === capeState.active);
@@ -462,14 +465,14 @@ async function loadCapes() {
   $('#cape-code').disabled = $('#cape-redeem').disabled = !on;
   const ms = (state.settings.account || {}).type === 'microsoft';
   $('#capes-note').textContent = !on
-    ? 'Inicia sesión con LJJ Accounts para canjear capas.'
-    : ms
-      ? `Las capas salen en el juego con tu nombre de LJJ Accounts (${state.settings.ljj.username}).`
-      : 'Canjea un código de capa de LJJ Studios. La capa que te pongas la ven todos dentro del juego.';
+    ? 'Inicia sesión con LJJ Accounts para canjear capas (también con cuenta premium).'
+    : 'Canjea un código de capa de LJJ Studios. La capa que te pongas la ven todos dentro del juego.';
   if (!on) { capeState.list = []; capeState.active = null; $('#cape-grid').innerHTML = ''; showCapeInViewer(); return; }
   try {
-    const { capes = [], active = null } = await api.listCapes();
+    const { capes = [], active = null, mcName = null, linkError = null } = await api.listCapes();
     capeState.list = capes; capeState.active = active;
+    if (ms && mcName) $('#capes-note').textContent = `Canjea un código de capa de LJJ Studios. En el juego la capa sale con tu cuenta premium (${mcName}) y la ven todos.`;
+    if (ms && linkError) $('#capes-note').textContent = `No se pudo enlazar tu cuenta premium con las capas: ${linkError}`;
     renderCapes();
   } catch (err) {
     $('#cape-grid').innerHTML = '<div class="grid-empty"></div>';

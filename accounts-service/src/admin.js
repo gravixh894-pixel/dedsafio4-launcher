@@ -267,8 +267,9 @@ export const ADMIN_HTML = `<!DOCTYPE html>
         <div class="rows" style="flex:1">
           <div class="lbl">Nombre de la capa</div>
           <input type="text" id="cp-name" maxlength="40" placeholder="Ej: Capa de Peaksafio">
-          <div class="lbl">Imagen PNG (64×32, o más grande en la misma forma)</div>
-          <input type="file" id="cp-file" accept="image/png">
+          <div class="lbl">Imagen de la capa (cualquier tamaño: una plantilla de capa o un dibujo o foto)</div>
+          <input type="file" id="cp-file" accept="image/png,image/jpeg,image/webp,image/gif">
+          <div class="sub" id="cp-kind"></div>
           <div><button class="btn gold" id="cp-add" type="button">SUBIR CAPA</button></div>
         </div>
       </div>
@@ -598,11 +599,48 @@ export const ADMIN_HTML = `<!DOCTYPE html>
     const img = new Image();
     img.onload = () => {
       const k = img.width / (img.width % 46 === 0 && img.width / 46 === img.height / 22 ? 46 : 64);
-      const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false;
+      const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = k >= 2;
+      canvas.style.imageRendering = k >= 2 ? 'auto' : 'pixelated';
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 1 * k, 1 * k, 10 * k, 16 * k, 0, 0, canvas.width, canvas.height);
     };
     img.src = 'data:image/png;base64,' + b64;
+  }
+  // Cualquier imagen sirve: si ya tiene la forma de una capa (el doble de ancha
+  // que de alta) se usa tal cual; si no, se pone en la parte de atrás de una
+  // capa nueva de 1024×512 (la que se ve desde la espalda del jugador).
+  function loadImg(src) { return new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('No se pudo leer la imagen.')); i.src = src; }); }
+  function cover(ctx, img, x, y, w, h, mirror) {
+    const s = Math.max(w / img.width, h / img.height), sw = w / s, sh = h / s;
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    if (mirror) { ctx.translate(x + w, y); ctx.scale(-1, 1); x = 0; y = 0; }
+    ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
+    ctx.restore();
+  }
+  async function makeCape(file) {
+    const url = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(file); });
+    const img = await loadImg(url);
+    const w = img.width, h = img.height, png = file.type === 'image/png';
+    const shaped = (w === h * 2 && w >= 22) || (w * 22 === h * 46);
+    if (shaped && png && w <= 2048 && file.size <= 1000 * 1024) return { b64: url.split(',')[1], kind: 'Plantilla de capa (' + w + '×' + h + ').' };
+    for (const k of [16, 12, 8]) {
+      const c = document.createElement('canvas'); c.width = 64 * k; c.height = 32 * k;
+      const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      if (shaped) {
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+      } else {
+        const p = document.createElement('canvas'); p.width = p.height = 1; const pc = p.getContext('2d');
+        pc.drawImage(img, 0, 0, 1, 1); const d = pc.getImageData(0, 0, 1, 1).data;
+        const edge = 'rgb(' + Math.round(d[0] * 0.55) + ',' + Math.round(d[1] * 0.55) + ',' + Math.round(d[2] * 0.55) + ')';
+        ctx.fillStyle = edge; ctx.fillRect(0, 0, 22 * k, 17 * k);
+        cover(ctx, img, 1 * k, 1 * k, 10 * k, 16 * k, false);   // espalda (lo que ven los demás)
+        cover(ctx, img, 12 * k, 1 * k, 10 * k, 16 * k, true);   // lado de adentro
+        ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(12 * k, 1 * k, 10 * k, 16 * k);
+      }
+      const b64 = c.toDataURL('image/png').split(',')[1];
+      if (b64.length * 0.75 <= 1000 * 1024) return { b64, kind: shaped ? 'Capa ajustada a ' + c.width + '×' + c.height + '.' : 'Tu imagen va en la espalda de la capa (' + c.width + '×' + c.height + ').' };
+    }
+    throw new Error('La imagen es muy pesada. Prueba con una más pequeña.');
   }
   function until(ms) {
     if (!ms) return 'No vence';
@@ -613,19 +651,21 @@ export const ADMIN_HTML = `<!DOCTYPE html>
     return 'Vence el ' + new Date(ms).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
   let capeFile = null;
-  $('cp-file').addEventListener('change', () => {
-    const f = $('cp-file').files[0]; capeFile = null;
+  $('cp-file').addEventListener('change', async () => {
+    const f = $('cp-file').files[0]; capeFile = null; $('cp-kind').textContent = '';
     if (!f) return;
-    const r = new FileReader();
-    r.onload = () => { capeFile = String(r.result).split(',')[1]; drawCape($('cp-prev'), capeFile); if (!$('cp-name').value.trim()) $('cp-name').value = f.name.replace(/\\.png$/i, ''); };
-    r.readAsDataURL(f);
+    try {
+      const r = await makeCape(f);
+      capeFile = r.b64; $('cp-kind').textContent = r.kind; drawCape($('cp-prev'), capeFile);
+      if (!$('cp-name').value.trim()) $('cp-name').value = f.name.replace(/\\.[a-z0-9]+$/i, '');
+    } catch (e) { toast(e.message, true); }
   });
   $('cp-add').addEventListener('click', async () => {
     if (!capeFile) return toast('Primero elige la imagen de la capa.', true);
     try {
       await api('/v1/admin/capes', { method: 'POST', body: JSON.stringify({ name: $('cp-name').value.trim(), png: capeFile }) });
       toast('Capa subida. Ahora genera un código.');
-      capeFile = null; $('cp-file').value = ''; $('cp-name').value = ''; $('cp-prev').getContext('2d').clearRect(0, 0, 60, 96);
+      capeFile = null; $('cp-file').value = ''; $('cp-name').value = ''; $('cp-kind').textContent = ''; $('cp-prev').getContext('2d').clearRect(0, 0, 60, 96);
       loadCapes();
     } catch (e) { toast(e.message, true); }
   });

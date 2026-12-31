@@ -289,6 +289,10 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px;
 .skin-tile.worn::after { content: 'PUESTA'; position: absolute; top: 4px; left: 4px; font-family: 'Display'; font-size: 8px; padding: 2px 4px; background: var(--gold); color: #1d1408; }
 .skin-del { position: absolute; top: 2px; right: 4px; color: var(--dim); font-size: 12px; padding: 2px; }
 .skin-del:hover { color: var(--bad); }
+.capes-note { font-size: 13px; margin: -2px 0 10px; }
+#cape-grid { margin-bottom: 10px; }
+.cape-tile canvas { width: 30px; height: 48px; image-rendering: pixelated; }
+.cape-tile .cape-none { width: 30px; height: 48px; border: 1px dashed var(--line-hi); display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 16px; }
 .grid-empty { grid-column: 1 / -1; color: var(--muted); font-size: 13px; padding: 8px 0; }
 
 /* ---------- LJJ Accounts ---------- */

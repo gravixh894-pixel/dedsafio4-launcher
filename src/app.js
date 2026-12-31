@@ -275,6 +275,7 @@ $('#jvm-args').addEventListener('change', (e) => save({ jvmArgs: e.target.value.
 // ---------- Skins ----------
 const DEFAULT_SKIN = '../assets/default-skin.png';
 const skinState = { list: [], current: null, selected: null, model: 'classic', viewer: null };
+const capeState = { list: [], active: null, busy: false };
 
 function loadImage(src) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
@@ -337,7 +338,7 @@ async function drawFlat(src) {
 function showInViewer(src, model, name) {
   $('#viewer-name').textContent = name;
   ensureViewer();
-  if (skinState.viewer) skinState.viewer.loadSkin(src, { model: model === 'slim' ? 'slim' : 'default' });
+  if (skinState.viewer) { skinState.viewer.loadSkin(src, { model: model === 'slim' ? 'slim' : 'default' }); showCapeInViewer(); }
   else drawFlat(src);
 }
 function setModel(model) {
@@ -414,8 +415,95 @@ function loadSkinview() {
 async function openSkins() {
   updateSkinModeText();
   await loadSkinview();
-  loadSkins();
+  await loadSkins();
+  loadCapes();
 }
+
+// ---------- Capas ----------
+// Se desbloquean con códigos de los organizadores y se guardan en LJJ Accounts,
+// así la capa puesta la ven todos en el juego (CustomSkinLoader la pide por nombre).
+const capeSrc = (c) => `data:image/png;base64,${c.png}`;
+// La cara de adelante de la capa: (1,1), 10×16 en una capa de 64×32.
+async function drawCapeFace(canvas, src) {
+  const img = await loadImage(src);
+  const k = img.width / (img.width % 46 === 0 && img.width / 46 === img.height / 22 ? 46 : 64);
+  canvas.width = 10; canvas.height = 16;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, 1 * k, 1 * k, 10 * k, 16 * k, 0, 0, 10, 16);
+}
+function showCapeInViewer() {
+  const c = capeState.list.find((x) => x.id === capeState.active);
+  if (!skinState.viewer) return;
+  try { skinState.viewer.loadCape(c ? capeSrc(c) : null); } catch (err) { console.error(err); }
+}
+function renderCapes() {
+  const grid = $('#cape-grid');
+  grid.innerHTML = '';
+  const tile = (id, name, draw) => {
+    const b = document.createElement('button');
+    b.className = 'skin-tile cape-tile';
+    if (id === capeState.active) b.classList.add('worn', 'sel');
+    b.innerHTML = '<span></span>';
+    b.querySelector('span').textContent = name;
+    draw(b);
+    b.addEventListener('click', () => wearCape(id));
+    grid.appendChild(b);
+  };
+  tile(null, 'Sin capa', (b) => { const d = document.createElement('div'); d.className = 'cape-none'; d.textContent = '✕'; b.prepend(d); });
+  for (const c of capeState.list) {
+    tile(c.id, c.name, (b) => { const cv = document.createElement('canvas'); b.prepend(cv); drawCapeFace(cv, capeSrc(c)).catch(() => {}); });
+  }
+  showCapeInViewer();
+}
+async function loadCapes() {
+  const on = ljjEnabled() && ljjLoggedIn();
+  $('#capes-card').hidden = !ljjEnabled();
+  $('#cape-code').disabled = $('#cape-redeem').disabled = !on;
+  const ms = (state.settings.account || {}).type === 'microsoft';
+  $('#capes-note').textContent = !on
+    ? 'Inicia sesión con LJJ Accounts para canjear capas.'
+    : ms
+      ? `Las capas salen en el juego con tu nombre de LJJ Accounts (${state.settings.ljj.username}).`
+      : 'Canjea un código de capa de LJJ Studios. La capa que te pongas la ven todos dentro del juego.';
+  if (!on) { capeState.list = []; capeState.active = null; $('#cape-grid').innerHTML = ''; showCapeInViewer(); return; }
+  try {
+    const { capes = [], active = null } = await api.listCapes();
+    capeState.list = capes; capeState.active = active;
+    renderCapes();
+  } catch (err) {
+    $('#cape-grid').innerHTML = '<div class="grid-empty"></div>';
+    $('#cape-grid .grid-empty').textContent = `No se pudieron cargar tus capas: ${cleanError(err)}`;
+  }
+}
+async function wearCape(id) {
+  if (capeState.busy || id === capeState.active) return;
+  capeState.busy = true;
+  try {
+    await api.wearCape(id);
+    capeState.active = id;
+    renderCapes();
+    toast(id == null ? 'Te quitaste la capa.' : 'Capa puesta. Se ve en el juego la próxima vez que entres.');
+  } catch (err) {
+    toast(cleanError(err), 'error');
+  } finally { capeState.busy = false; }
+}
+async function redeemCape() {
+  const input = $('#cape-code');
+  const code = input.value.trim();
+  if (!code) { input.focus(); return; }
+  $('#cape-redeem').disabled = true;
+  try {
+    const { cape } = await api.redeemCape(code);
+    input.value = '';
+    await loadCapes();
+    toast(`¡Desbloqueaste la capa "${cape.name}"! Ya te la pusimos.`);
+  } catch (err) {
+    toast(cleanError(err), 'error');
+  } finally { $('#cape-redeem').disabled = false; }
+}
+$('#cape-redeem').addEventListener('click', redeemCape);
+$('#cape-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') redeemCape(); });
 
 async function importSkin(req, button) {
   if (button) button.disabled = true;

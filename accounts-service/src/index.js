@@ -15,6 +15,10 @@
 //   POST /v1/report    { username, version, note, system, log } -> { ok, id }
 //   POST /v1/head      { token, head }  head = PNG 8×8 en base64 (cara de la skin) o null para quitarla
 //   GET  /v1/heads?names=a,b,c          -> { heads: { nombre_en_minusculas: base64 } }
+//   POST /v1/capes        { token }            -> { capes: [{ id, name, png }], active }
+//   POST /v1/capes/redeem { token, code }      -> { ok, cape }   canjea un código de capa
+//   POST /v1/capes/wear   { token, id }        -> { ok }         id null = sin capa
+//   GET  /csl/capes/<nombre>.png               capa puesta de ese jugador (la lee CustomSkinLoader)
 //
 // Panel de administración (Authorization: Bearer ADMIN_KEY):
 //   GET  /admin                              página del panel
@@ -26,6 +30,9 @@
 //   POST /v1/admin/accounts/:id/delete       borra la cuenta y deja el nombre libre
 //   GET  /v1/admin/config  ·  POST /v1/admin/config { config }   configuración del launcher
 //   GET  /v1/admin/reports  ·  GET /v1/admin/reports/:id  ·  POST /v1/admin/reports/:id/delete
+//   GET  /v1/admin/capes  ·  POST /v1/admin/capes { name, png }  ·  POST /v1/admin/capes/:id/delete
+//   POST /v1/admin/capes/:id/codes { hours, uses }  (hours 0 = no vence, uses 0 = sin límite)
+//   POST /v1/admin/codes/:code/delete
 
 const NAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
@@ -259,6 +266,172 @@ async function getHeads(env, url) {
   });
 }
 
+// ---------- Capas con código ----------
+// El organizador sube capas en el panel y genera códigos (con vencimiento y
+// cupos). Cada jugador canjea el código en el launcher y elige qué capa ponerse.
+// CustomSkinLoader pide /csl/capes/<nombre>.png, así todos ven la capa en el juego.
+const CAPE_MAX_BYTES = 300 * 1024;
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+async function ensureCapeTables(env) {
+  await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS capes (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, png TEXT NOT NULL, created_at INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS cape_codes (code TEXT PRIMARY KEY, cape_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, max_uses INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS cape_owners (username_lower TEXT NOT NULL, cape_id INTEGER NOT NULL, code TEXT, claimed_at INTEGER NOT NULL, PRIMARY KEY (username_lower, cape_id))'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS cape_active (username_lower TEXT PRIMARY KEY, cape_id INTEGER NOT NULL)'),
+  ]);
+}
+
+// Lo que escribe el jugador: sin espacios ni guiones y en mayúsculas.
+const codeKey = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32);
+const showCode = (k) => (/^LJJ[A-Z0-9]{8}$/.test(k) ? `LJJ-${k.slice(3, 7)}-${k.slice(7)}` : k);
+function newCode() {
+  const b = new Uint8Array(8); crypto.getRandomValues(b);
+  return 'LJJ' + [...b].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
+}
+
+function validCape(b64) {
+  if (typeof b64 !== 'string' || b64.length > Math.ceil(CAPE_MAX_BYTES / 3) * 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return 'La capa tiene que ser un PNG de menos de 300 KB.';
+  let bin;
+  try { bin = atob(b64); } catch { return 'La imagen está dañada.'; }
+  const b = (i) => bin.charCodeAt(i);
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bin.length < 33 || sig.some((v, i) => b(i) !== v) || bin.slice(12, 16) !== 'IHDR') return 'La capa tiene que ser un archivo PNG.';
+  const u32 = (i) => ((b(i) << 24) | (b(i + 1) << 16) | (b(i + 2) << 8) | b(i + 3)) >>> 0;
+  const w = u32(16), h = u32(20);
+  const normal = w === h * 2 && w % 64 === 0 && w >= 64 && w <= 1024;   // 64×32, 128×64, ... (HD)
+  const optifine = w % 46 === 0 && h % 22 === 0 && w / 46 === h / 22 && w <= 1012; // 46×22 de OptiFine
+  return normal || optifine ? null : `La capa mide ${w}×${h}. Tiene que medir 64×32 (o 128×64, 256×128...).`;
+}
+
+async function sessionUser(env, token) {
+  const s = await findSession(env, token);
+  if (!s || s.expires_at < Date.now()) return null;
+  return s.username;
+}
+
+async function myCapes(request, env) {
+  const { token } = await readBody(request);
+  const user = await sessionUser(env, token);
+  if (!user) return fail('Tu sesión de LJJ Accounts expiró. Inicia sesión otra vez.', 401);
+  await ensureCapeTables(env);
+  const lower = user.toLowerCase();
+  const rows = await env.DB.prepare('SELECT c.id, c.name, c.png FROM cape_owners o JOIN capes c ON c.id = o.cape_id WHERE o.username_lower = ? ORDER BY o.claimed_at').bind(lower).all();
+  const act = await env.DB.prepare('SELECT cape_id FROM cape_active WHERE username_lower = ?').bind(lower).first();
+  const active = act && rows.results.some((r) => r.id === act.cape_id) ? act.cape_id : null;
+  return json({ capes: rows.results, active });
+}
+
+async function redeemCape(request, env) {
+  const { token, code } = await readBody(request);
+  const user = await sessionUser(env, token);
+  if (!user) return fail('Tu sesión de LJJ Accounts expiró. Inicia sesión otra vez.', 401);
+  await ensureCapeTables(env);
+  const key = codeKey(code);
+  const now = Date.now();
+  const row = key && await env.DB.prepare('SELECT k.code, k.cape_id, k.expires_at, k.max_uses, k.uses, c.name, c.png FROM cape_codes k JOIN capes c ON c.id = k.cape_id WHERE k.code = ?').bind(key).first();
+  if (!row) return fail('Ese código no existe. Revisa que esté bien escrito.', 404);
+  const lower = user.toLowerCase();
+  const owned = await env.DB.prepare('SELECT 1 AS x FROM cape_owners WHERE username_lower = ? AND cape_id = ?').bind(lower, row.cape_id).first();
+  if (owned) return fail(`Ya tienes la capa "${row.name}".`, 409);
+  if (row.expires_at && row.expires_at <= now) return fail('Ese código ya venció.', 410);
+  // Suma el uso solo si todavía quedan cupos (así dos canjes a la vez no pasan del límite).
+  const res = await env.DB.prepare('UPDATE cape_codes SET uses = uses + 1 WHERE code = ? AND (max_uses = 0 OR uses < max_uses) AND (expires_at = 0 OR expires_at > ?)').bind(key, now).run();
+  if (!res.meta || !res.meta.changes) return fail('Ese código ya no tiene cupos: lo reclamaron todos.', 410);
+  await env.DB.batch([
+    env.DB.prepare('INSERT OR IGNORE INTO cape_owners (username_lower, cape_id, code, claimed_at) VALUES (?, ?, ?, ?)').bind(lower, row.cape_id, key, now),
+    env.DB.prepare('INSERT INTO cape_active (username_lower, cape_id) VALUES (?, ?) ON CONFLICT(username_lower) DO UPDATE SET cape_id = excluded.cape_id').bind(lower, row.cape_id),
+  ]);
+  return json({ ok: true, cape: { id: row.cape_id, name: row.name, png: row.png } });
+}
+
+async function wearCape(request, env) {
+  const { token, id } = await readBody(request);
+  const user = await sessionUser(env, token);
+  if (!user) return fail('Tu sesión de LJJ Accounts expiró. Inicia sesión otra vez.', 401);
+  await ensureCapeTables(env);
+  const lower = user.toLowerCase();
+  if (id === null || id === undefined || id === '') {
+    await env.DB.prepare('DELETE FROM cape_active WHERE username_lower = ?').bind(lower).run();
+    return json({ ok: true });
+  }
+  const owned = await env.DB.prepare('SELECT 1 AS x FROM cape_owners WHERE username_lower = ? AND cape_id = ?').bind(lower, Number(id)).first();
+  if (!owned) return fail('No tienes esa capa.', 403);
+  await env.DB.prepare('INSERT INTO cape_active (username_lower, cape_id) VALUES (?, ?) ON CONFLICT(username_lower) DO UPDATE SET cape_id = excluded.cape_id').bind(lower, Number(id)).run();
+  return json({ ok: true });
+}
+
+async function capeImage(env, name) {
+  const notFound = () => new Response('', { status: 404, headers: { 'cache-control': 'public, max-age=60' } });
+  if (!NAME_RE.test(name)) return notFound();
+  let row;
+  try {
+    row = await env.DB.prepare('SELECT c.png FROM cape_active a JOIN capes c ON c.id = a.cape_id JOIN cape_owners o ON o.username_lower = a.username_lower AND o.cape_id = a.cape_id WHERE a.username_lower = ?').bind(name.toLowerCase()).first();
+  } catch (err) {
+    if (/no such table/i.test(String(err && err.message))) return notFound();
+    throw err;
+  }
+  if (!row) return notFound();
+  const bin = atob(row.png); const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Response(bytes, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=60' } });
+}
+
+async function adminCapes(request, env, url) {
+  await ensureCapeTables(env);
+  const now = Date.now();
+  if (request.method === 'GET' && url.pathname === '/v1/admin/capes') {
+    const capes = (await env.DB.prepare('SELECT c.id, c.name, c.png, c.created_at, (SELECT COUNT(*) FROM cape_owners o WHERE o.cape_id = c.id) AS owners FROM capes c ORDER BY c.id DESC').all()).results;
+    const codes = (await env.DB.prepare('SELECT code, cape_id, expires_at, max_uses, uses, created_at FROM cape_codes ORDER BY created_at DESC').all()).results;
+    for (const c of capes) c.codes = codes.filter((k) => k.cape_id === c.id).map((k) => ({ ...k, code: showCode(k.code), key: k.code }));
+    return json({ capes, now });
+  }
+  if (request.method === 'POST' && url.pathname === '/v1/admin/capes') {
+    const { name, png } = await readBody(request);
+    const n = str(name, 40);
+    if (!n) return fail('Ponle un nombre a la capa.');
+    const bad = validCape(png);
+    if (bad) return fail(bad);
+    const res = await env.DB.prepare('INSERT INTO capes (name, png, created_at) VALUES (?, ?, ?)').bind(n, png, now).run();
+    return json({ ok: true, id: res.meta.last_row_id });
+  }
+  let m = url.pathname.match(/^\/v1\/admin\/capes\/(\d+)\/delete$/);
+  if (request.method === 'POST' && m) {
+    const id = Number(m[1]);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM cape_active WHERE cape_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM cape_owners WHERE cape_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM cape_codes WHERE cape_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM capes WHERE id = ?').bind(id),
+    ]);
+    return json({ ok: true });
+  }
+  m = url.pathname.match(/^\/v1\/admin\/capes\/(\d+)\/codes$/);
+  if (request.method === 'POST' && m) {
+    const id = Number(m[1]);
+    if (!(await env.DB.prepare('SELECT 1 AS x FROM capes WHERE id = ?').bind(id).first())) return fail('Esa capa ya no existe.', 404);
+    const { hours, uses } = await readBody(request);
+    const h = Number(hours), u = Number(uses);
+    if (!Number.isFinite(h) || h < 0 || h > 24 * 3650) return fail('La duración no es válida.');
+    if (!Number.isInteger(u) || u < 0 || u > 100000) return fail('La cantidad de personas no es válida.');
+    const expires = h ? now + Math.round(h * 3600e3) : 0;
+    let code;
+    for (let i = 0; i < 5 && !code; i++) {
+      const c = newCode();
+      const r = await env.DB.prepare('INSERT OR IGNORE INTO cape_codes (code, cape_id, expires_at, max_uses, uses, created_at) VALUES (?, ?, ?, ?, 0, ?)').bind(c, id, expires, u, now).run();
+      if (r.meta && r.meta.changes) code = c;
+    }
+    if (!code) return fail('No se pudo generar el código. Intenta otra vez.', 500);
+    return json({ ok: true, code: showCode(code), expires_at: expires, max_uses: u });
+  }
+  m = url.pathname.match(/^\/v1\/admin\/codes\/([A-Za-z0-9-]+)\/delete$/);
+  if (request.method === 'POST' && m) {
+    await env.DB.prepare('DELETE FROM cape_codes WHERE code = ?').bind(codeKey(m[1])).run();
+    return json({ ok: true });
+  }
+  return fail('Ruta no encontrada.', 404);
+}
+
 async function verify(request, env, url) {
   const auth = request.headers.get('Authorization') || '';
   if (!env.SERVER_KEY || !sameText(auth, `Bearer ${env.SERVER_KEY}`)) return fail('No autorizado.', 401);
@@ -468,6 +641,7 @@ async function admin(request, env, url) {
     await env.DB.prepare('DELETE FROM reports WHERE id = ?').bind(Number(r[1])).run();
     return json({ ok: true });
   }
+  if (url.pathname.startsWith('/v1/admin/capes') || url.pathname.startsWith('/v1/admin/codes/')) return adminCapes(request, env, url);
   const m = url.pathname.match(/^\/v1\/admin\/accounts\/(\d+)\/([a-z-]+)$/);
   if (request.method === 'POST' && m) return adminAction(request, env, Number(m[1]), m[2]);
   return fail('Ruta no encontrada.', 404);
@@ -503,7 +677,13 @@ export default {
         case 'POST /v1/report': return await report(request, env);
         case 'POST /v1/head': return await putHead(request, env);
         case 'GET /v1/heads': return await getHeads(env, url);
+        case 'POST /v1/capes': return await myCapes(request, env);
+        case 'POST /v1/capes/redeem': return await redeemCape(request, env);
+        case 'POST /v1/capes/wear': return await wearCape(request, env);
         default:
+          if (request.method === 'GET' && url.pathname.startsWith('/csl/capes/')) {
+            return await capeImage(env, decodeURIComponent(url.pathname.slice('/csl/capes/'.length)).replace(/\.png$/i, ''));
+          }
           if (url.pathname.startsWith('/v1/admin/')) return await admin(request, env, url);
           return fail('Ruta no encontrada.', 404);
       }

@@ -78,6 +78,16 @@ export const ADMIN_HTML = `<!DOCTYPE html>
   .savebar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 14px 0; background: linear-gradient(transparent, var(--bg) 40%); }
   .span2 { grid-column: span 2; }
   .rows { display: flex; flex-direction: column; gap: 8px; }
+  .cp-up { display: flex; gap: 16px; align-items: flex-start; }
+  .cp-face { image-rendering: pixelated; background: #0a0a0e; border: 1px solid var(--line); border-radius: 6px; flex: none; }
+  .cp-card { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .cp-head { display: flex; gap: 14px; align-items: center; }
+  .cp-head h3 { font-size: 16px; }
+  .cp-gen { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+  .cp-gen > .btn { margin-top: 22px; }
+  .cp-gen > div { display: flex; flex-direction: column; gap: 6px; }
+  .cp-gen select, .cp-gen input[type=number] { width: 170px; background: var(--field); border: 1px solid var(--line-hi); border-radius: 6px; padding: 9px 10px; color: inherit; font: inherit; }
+  .cp-new { font-family: ui-monospace, Consolas, monospace; font-size: 18px; letter-spacing: 1px; color: var(--gold); }
   .row-ed { display: grid; gap: 8px; align-items: center; }
   .row-ed.cr { grid-template-columns: 1fr 1fr 140px 2fr 36px; }
   .row-ed.rs { grid-template-columns: 2fr 60px 150px 1fr 36px; }
@@ -110,6 +120,7 @@ export const ADMIN_HTML = `<!DOCTYPE html>
     <button data-tab="accounts" class="on">Cuentas</button>
     <button data-tab="launcher">Launcher</button>
     <button data-tab="reports">Reportes</button>
+    <button data-tab="capes">Capas</button>
   </nav>
   <section class="tab" id="tab-accounts">
   <div class="stats">
@@ -247,6 +258,25 @@ export const ADMIN_HTML = `<!DOCTYPE html>
     <div class="savebar"><span class="sub" id="c-status"></span><button class="btn" id="c-reload">Descartar cambios</button><button class="btn gold" id="c-save">GUARDAR</button></div>
   </section>
 
+
+  <section class="tab" id="tab-capes" hidden>
+    <div class="card sect" style="margin-bottom:14px">
+      <h3>Subir capa</h3>
+      <div class="cp-up">
+        <canvas id="cp-prev" width="60" height="96" class="cp-face"></canvas>
+        <div class="rows" style="flex:1">
+          <div class="lbl">Nombre de la capa</div>
+          <input type="text" id="cp-name" maxlength="40" placeholder="Ej: Capa de Peaksafio">
+          <div class="lbl">Imagen PNG (64×32, o más grande en la misma forma)</div>
+          <input type="file" id="cp-file" accept="image/png">
+          <div><button class="btn gold" id="cp-add" type="button">SUBIR CAPA</button></div>
+        </div>
+      </div>
+      <div class="help">Después genera un código en la capa y pásaselo a los jugadores. Lo canjean en el launcher, en SKINS → Capas, y la capa la ven todos dentro del juego.</div>
+    </div>
+    <div class="rows" id="cp-list"></div>
+    <div class="empty card" id="cp-empty" hidden>Todavía no hay capas. Sube la primera arriba.</div>
+  </section>
   <section class="tab" id="tab-reports" hidden>
     <div class="bar"><p class="sub" style="flex:1">Errores que mandaron los jugadores desde el launcher. Se guardan los últimos 300.</p><button class="btn" id="r-reload">Actualizar</button></div>
     <div class="card table-box">
@@ -405,6 +435,7 @@ export const ADMIN_HTML = `<!DOCTYPE html>
     document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== 'tab-' + tab; });
     if (tab === 'launcher') loadConfig();
     if (tab === 'reports') loadReports();
+    if (tab === 'capes') loadCapes();
   }));
 
   // ---------- Launcher ----------
@@ -560,6 +591,112 @@ export const ADMIN_HTML = `<!DOCTYPE html>
     catch (e) { toast(e.message, true); }
   });
   $('r-reload').addEventListener('click', loadReports);
+
+  // ---------- Capas ----------
+  // La cara de adelante de la capa está en (1,1) y mide 10×16 en una capa de 64×32.
+  function drawCape(canvas, b64) {
+    const img = new Image();
+    img.onload = () => {
+      const k = img.width / (img.width % 46 === 0 && img.width / 46 === img.height / 22 ? 46 : 64);
+      const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 1 * k, 1 * k, 10 * k, 16 * k, 0, 0, canvas.width, canvas.height);
+    };
+    img.src = 'data:image/png;base64,' + b64;
+  }
+  function until(ms) {
+    if (!ms) return 'No vence';
+    const d = ms - now; if (d <= 0) return 'Vencido';
+    const h = d / 3600e3;
+    if (h < 1) return 'Vence en ' + Math.max(1, Math.round(d / 60000)) + ' min';
+    if (h < 48) return 'Vence en ' + Math.round(h) + ' h';
+    return 'Vence el ' + new Date(ms).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+  let capeFile = null;
+  $('cp-file').addEventListener('change', () => {
+    const f = $('cp-file').files[0]; capeFile = null;
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { capeFile = String(r.result).split(',')[1]; drawCape($('cp-prev'), capeFile); if (!$('cp-name').value.trim()) $('cp-name').value = f.name.replace(/\\.png$/i, ''); };
+    r.readAsDataURL(f);
+  });
+  $('cp-add').addEventListener('click', async () => {
+    if (!capeFile) return toast('Primero elige la imagen de la capa.', true);
+    try {
+      await api('/v1/admin/capes', { method: 'POST', body: JSON.stringify({ name: $('cp-name').value.trim(), png: capeFile }) });
+      toast('Capa subida. Ahora genera un código.');
+      capeFile = null; $('cp-file').value = ''; $('cp-name').value = ''; $('cp-prev').getContext('2d').clearRect(0, 0, 60, 96);
+      loadCapes();
+    } catch (e) { toast(e.message, true); }
+  });
+  const DURATIONS = [['1', '1 hora'], ['6', '6 horas'], ['24', '1 día'], ['72', '3 días'], ['168', '7 días'], ['720', '30 días'], ['custom', 'Otra (en horas)'], ['0', 'No vence']];
+  function capeCard(c) {
+    const card = document.createElement('div'); card.className = 'card cp-card';
+    const head = document.createElement('div'); head.className = 'cp-head';
+    const cv = document.createElement('canvas'); cv.width = 40; cv.height = 64; cv.className = 'cp-face'; drawCape(cv, c.png);
+    const info = document.createElement('div'); info.style.flex = '1';
+    const h = document.createElement('h3'); h.textContent = c.name;
+    const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = c.owners + (c.owners === 1 ? ' jugador la tiene' : ' jugadores la tienen') + ' · subida ' + ago(c.created_at);
+    info.append(h, sub);
+    head.append(cv, info, btn('Borrar capa', () => openModal({ title: 'Borrar la capa ' + c.name, text: 'Se le quita a todos los que la tienen y sus códigos dejan de funcionar. No se puede deshacer.', ok: 'Borrar capa', danger: true,
+      onSubmit: async () => { try { await api('/v1/admin/capes/' + c.id + '/delete', { method: 'POST', body: '{}' }); toast('Capa borrada.'); loadCapes(); return null; } catch (e) { return e.message; } } }), 'danger'));
+    // Generar código
+    const gen = document.createElement('div'); gen.className = 'cp-gen';
+    const d1 = document.createElement('div'); const l1 = document.createElement('div'); l1.className = 'lbl'; l1.textContent = 'Cuánto dura el código';
+    const sel = document.createElement('select');
+    for (const [v, t] of DURATIONS) { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.append(o); }
+    sel.value = '24';
+    const hrs = document.createElement('input'); hrs.type = 'number'; hrs.min = '1'; hrs.step = '1'; hrs.placeholder = 'Horas'; hrs.hidden = true;
+    sel.addEventListener('change', () => { hrs.hidden = sel.value !== 'custom'; if (!hrs.hidden) hrs.focus(); });
+    d1.append(l1, sel, hrs);
+    const d2 = document.createElement('div'); const l2 = document.createElement('div'); l2.className = 'lbl'; l2.textContent = 'Cuántas personas lo pueden reclamar';
+    const uses = document.createElement('input'); uses.type = 'number'; uses.min = '1'; uses.step = '1'; uses.value = '10';
+    const ul = document.createElement('label'); ul.className = 'check'; const uc = document.createElement('input'); uc.type = 'checkbox';
+    ul.append(uc, document.createTextNode(' Sin límite')); uc.addEventListener('change', () => { uses.disabled = uc.checked; });
+    d2.append(l2, uses, ul);
+    const out = document.createElement('div'); out.className = 'cp-new';
+    const go = btn('GENERAR CÓDIGO', async () => {
+      const hours = sel.value === 'custom' ? Number(hrs.value) : Number(sel.value);
+      const n = uc.checked ? 0 : Number(uses.value);
+      if (sel.value === 'custom' && !(hours > 0)) return toast('Escribe cuántas horas dura el código.', true);
+      if (!uc.checked && !(Number.isInteger(n) && n >= 1)) return toast('Escribe cuántas personas lo pueden reclamar.', true);
+      try {
+        const r = await api('/v1/admin/capes/' + c.id + '/codes', { method: 'POST', body: JSON.stringify({ hours, uses: n }) });
+        navigator.clipboard.writeText(r.code).catch(() => {});
+        toast('Código ' + r.code + ' generado y copiado.');
+        loadCapes();
+      } catch (e) { toast(e.message, true); }
+    }, 'gold');
+    gen.append(d1, d2, go);
+    card.append(head, gen);
+    // Códigos de esta capa
+    if (c.codes.length) {
+      const box = document.createElement('div'); box.className = 'table-box';
+      const t = document.createElement('table');
+      t.innerHTML = '<thead><tr><th>CÓDIGO</th><th>RECLAMADO</th><th>DURACIÓN</th><th>CREADO</th><th></th></tr></thead>';
+      const tb = document.createElement('tbody');
+      for (const k of c.codes) {
+        const tr = document.createElement('tr');
+        const full = k.max_uses && k.uses >= k.max_uses, dead = k.expires_at && k.expires_at <= now;
+        tr.append(cell(k.code, 'mono'), cell(k.uses + ' / ' + (k.max_uses || '∞') + (full ? ' · lleno' : '')), cell(until(k.expires_at), 'when'), cell(ago(k.created_at), 'when'));
+        if (full || dead) tr.style.opacity = '.55';
+        const td = document.createElement('td'); const a = document.createElement('div'); a.className = 'actions';
+        a.append(btn('Copiar', () => navigator.clipboard.writeText(k.code).then(() => toast('Copiado.'))),
+          btn('Borrar', async () => { try { await api('/v1/admin/codes/' + k.key + '/delete', { method: 'POST', body: '{}' }); toast('Código borrado.'); loadCapes(); } catch (e) { toast(e.message, true); } }, 'danger'));
+        td.append(a); tr.append(td); tb.append(tr);
+      }
+      t.append(tb); box.append(t); card.append(box);
+    }
+    return card;
+  }
+  async function loadCapes() {
+    try {
+      const d = await api('/v1/admin/capes'); now = d.now;
+      const list = $('cp-list'); list.textContent = '';
+      for (const c of d.capes) list.append(capeCard(c));
+      $('cp-empty').hidden = d.capes.length > 0;
+    } catch (e) { toast(e.message, true); }
+  }
 
   if (key) show(); else $('key').focus();
 })();

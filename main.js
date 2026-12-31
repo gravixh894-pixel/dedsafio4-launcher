@@ -520,6 +520,24 @@ async function syncHead() {
   headCache.delete(s.ljj.username.toLowerCase());
 }
 
+// ---------- Capas ----------
+// Se desbloquean con códigos que generan los organizadores en el panel.
+// Necesitan sesión de LJJ Accounts: la capa sale en el juego con ese nombre.
+function ljjToken() {
+  const s = loadSettings();
+  const token = s.ljj && unsealLjj(s.ljj.token);
+  if (!ljj.enabled || !config.accountsUrl) throw new Error('Las capas no están disponibles en este launcher.');
+  if (!token) throw new Error('Inicia sesión con LJJ Accounts para tener capas.');
+  return token;
+}
+ipcMain.handle('capes:list', async () => remote.call(config.accountsUrl, 'v1/capes', { method: 'POST', body: { token: ljjToken() } }));
+ipcMain.handle('capes:redeem', async (_e, code) => {
+  const c = String(code || '').trim().slice(0, 40);
+  if (!c) throw new Error('Escribe el código.');
+  return remote.call(config.accountsUrl, 'v1/capes/redeem', { method: 'POST', body: { token: ljjToken(), code: c } });
+});
+ipcMain.handle('capes:wear', async (_e, id) => remote.call(config.accountsUrl, 'v1/capes/wear', { method: 'POST', body: { token: ljjToken(), id: id == null ? null : Number(id) } }));
+
 const headCache = new Map(); // nombre en minúsculas -> { png, at }
 const HEAD_CACHE_MS = 15 * 60 * 1000;
 ipcMain.handle('heads:get', async (_e, names) => {
@@ -680,6 +698,9 @@ ipcMain.handle('game:launch', async () => {
 
     const javaPath = await ensureJava(path.join(GAME_DIR, 'runtime'), report);
     const custom = await ensureFabric(GAME_DIR, config.minecraftVersion, config.fabricLoader, report);
+
+    // Capas de LJJ Accounts para todos los jugadores (CustomSkinLoader las pide por nombre).
+    try { skins.configureSkinLoader(GAME_DIR, config.accountsUrl || null); } catch (err) { send('log', `[Capas] ${err.message}`); }
 
     // Skin sin premium: se copia con el nombre actual (CustomSkinLoader viene en el modpack).
     if (settings.account.type !== 'microsoft' && settings.skinId && library.get(settings.skinId)) {

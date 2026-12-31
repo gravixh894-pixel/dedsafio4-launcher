@@ -291,6 +291,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px;
 .skin-del:hover { color: var(--bad); }
 .capes-note { font-size: 13px; margin: -2px 0 10px; }
 #cape-grid { margin-bottom: 10px; }
+.cape-login { margin: 0 0 12px; }
 .cape-tile canvas { width: 30px; height: 48px; image-rendering: pixelated; }
 .cape-tile .cape-none { width: 30px; height: 48px; border: 1px dashed var(--line-hi); display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 16px; }
 .grid-empty { grid-column: 1 / -1; color: var(--muted); font-size: 13px; padding: 8px 0; }

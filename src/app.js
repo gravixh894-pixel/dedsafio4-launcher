@@ -224,6 +224,7 @@ $('#ljj-form').addEventListener('submit', async (e) => {
     const play = ljj.thenPlay;
     closeLjj();
     renderAccount();
+    if (skinsOpen()) loadCapes();
     toast(`Listo, ${state.settings.ljj.username}. Tu cuenta LJJ está activa.`);
     if (play) $('#play-btn').click();
   } catch (e2) {
@@ -238,6 +239,7 @@ $('#ljj-form').addEventListener('submit', async (e) => {
 $('#ljj-logout').addEventListener('click', async () => {
   state.settings = await api.ljjLogout();
   renderAccount();
+  if (skinsOpen()) loadCapes();
   toast('Cerraste sesión de LJJ Accounts.');
 });
 
@@ -463,6 +465,7 @@ async function loadCapes() {
   const on = ljjEnabled() && ljjLoggedIn();
   $('#capes-card').hidden = !ljjEnabled();
   $('#cape-code').disabled = $('#cape-redeem').disabled = !on;
+  $('#cape-login').hidden = on || !ljjEnabled();
   const ms = (state.settings.account || {}).type === 'microsoft';
   $('#capes-note').textContent = !on
     ? 'Inicia sesión con LJJ Accounts para canjear capas (también con cuenta premium).'
@@ -506,6 +509,11 @@ async function redeemCape() {
   } finally { $('#cape-redeem').disabled = false; }
 }
 $('#cape-redeem').addEventListener('click', redeemCape);
+// Los premium no ven el botón de LJJ en la pantalla de Jugar: inician sesión desde aquí.
+$('#cape-login').addEventListener('click', () => openLjj('login', {
+  message: 'Inicia sesión con tu cuenta LJJ para canjear capas. Si no tienes, créala en "Crear cuenta".',
+}));
+const skinsOpen = () => $('#page-skins').classList.contains('active');
 $('#cape-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') redeemCape(); });
 
 async function importSkin(req, button) {
